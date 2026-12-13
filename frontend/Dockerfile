@@ -20,6 +20,8 @@ WORKDIR /workspace
 # Copy OpenAPI specs and scripts for code generation
 COPY openapi ./openapi
 COPY scripts ./scripts
+# Pins the OpenAPI generator version and where its jar is downloaded from
+COPY openapitools.json ./
 
 # Copy frontend source and dependencies
 COPY frontend ./frontend

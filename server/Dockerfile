@@ -29,6 +29,8 @@ RUN go mod download
 WORKDIR /workspace
 COPY openapi ./openapi
 COPY scripts ./scripts
+# Pins the OpenAPI generator version and where its jar is downloaded from
+COPY openapitools.json ./
 
 # Copy the server source code
 COPY server ./server
