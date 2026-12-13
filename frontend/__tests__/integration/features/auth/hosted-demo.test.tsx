@@ -1,8 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { existsSync } from 'fs'
-import path from 'path'
+import { readdirSync } from 'fs'
 import type { ReactElement } from 'react'
 import Demo from '@/app/(index)/Demo'
 import { getStoredToken, setStoredToken } from '@/utils/token'
@@ -40,9 +39,13 @@ describe('hosted demo (AUTH_ENABLED=false)', () => {
 
     expect(getDemoBoard).not.toHaveBeenCalled()
     expect(keys).toHaveLength(8)
+    // Literal paths, relative to frontend/ where Jest runs
+    const files = [
+      ...readdirSync('public/demo/audio').map((name) => `/demo/audio/${name}`),
+      ...readdirSync('public/demo/images').map((name) => `/demo/images/${name}`),
+    ]
     for (const url of keys.flatMap((key) => [key.audioUrl, key.imageUrl])) {
-      expect(url).toMatch(/^\/demo\//)
-      expect(existsSync(path.join(process.cwd(), 'public', url))).toBe(true)
+      expect(files).toContain(url)
     }
   })
 
