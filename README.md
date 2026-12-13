@@ -13,7 +13,7 @@
   </p>
 
   <p>
-    <a href="#quick-start">Quick Start</a> •
+    <a href="docs/SELF_HOSTING.md">Self-hosting</a> •
     <a href="#for-developers">For Developers</a> •
     <a href="docs/CONTRIBUTING.md">Contributing</a>
   </p>
@@ -45,29 +45,15 @@ Self-hosted and secure. You own your data, your audio files, and your user accou
 
 ## Quick Start
 
-Get your soundboard running in seconds with Docker.
+Run TuneSlap on your own machine or server with Docker. The
+**[Self-hosting guide](docs/SELF_HOSTING.md)** covers installation, object
+storage, domains, backups and upgrades.
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/trevv16/tuneslap.git
-cd tuneslap
+Coming from a version that bundled MinIO? Read
+[Migrating from MinIO](docs/MIGRATING_FROM_MINIO.md) before you upgrade.
 
-# 2. Set up your environment
-cp server/example.env server/.env
-
-# 3. Launch TuneSlap
-docker-compose -f docker-compose.dev.yml up -d
-```
-
-That's it!
-
-- **App**: [http://localhost:3001](http://localhost:3001)
-- **API**: [http://localhost:8082](http://localhost:8082)
-- **API Explorer**: [http://localhost:8081](http://localhost:8081)
-
-> **Tip:** Try out the live API at [openapi.tuneslap.com](https://openapi.tuneslap.com) to explore all available endpoints.
-
-For a detailed deployment guide, check out [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+For local development, see the
+[Contributing Guidelines](docs/CONTRIBUTING.md).
 
 ## For Developers
 

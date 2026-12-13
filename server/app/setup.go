@@ -13,7 +13,6 @@ import (
 	"tuneslap/tasks"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/cache"
 	"github.com/gofiber/fiber/v2/middleware/compress"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/healthcheck"
@@ -107,6 +106,15 @@ func SetupAndRunApp() error {
 	return app.Listen(":" + port)
 }
 
+// rateLimitMax is the number of requests one client may make per 30 seconds.
+// The E2E suite drives every test from one address, so it gets a higher limit.
+func rateLimitMax() int {
+	if config.IsE2ETestMode() {
+		return 1000
+	}
+	return 30
+}
+
 // attachMiddleware attaches all middleware to the Fiber app
 func attachMiddleware(app *fiber.App) {
 	// recover middleware - returns JSON error responses for API routes
@@ -127,14 +135,15 @@ func attachMiddleware(app *fiber.App) {
 
 	// cors middleware
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "http://localhost:3000, http://localhost:3001, http://localhost:8081, https://tuneslap.com, https://*.tuneslap.com",
+		AllowOrigins:     config.GetCORSAllowedOrigins(),
 		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
 		AllowCredentials: true,
 	}))
 
 	// rate limit middleware
 	app.Use(limiter.New(limiter.Config{
-		Max:               30,
+		Max:               rateLimitMax(),
+		KeyGenerator:      clientIPKey(os.Getenv("TRUSTED_PROXIES")),
 		Expiration:        30 * time.Second,
 		LimiterMiddleware: limiter.SlidingWindow{},
 	}))
@@ -142,11 +151,6 @@ func attachMiddleware(app *fiber.App) {
 	// compress responses middleware
 	app.Use(compress.New(compress.Config{
 		Level: compress.LevelBestSpeed,
-	}))
-
-	// cache control middleware
-	app.Use(cache.New(cache.Config{
-		Expiration: 10 * time.Second,
 	}))
 
 	// helmet middleware

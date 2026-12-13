@@ -15,7 +15,9 @@ cd "$PROJECT_ROOT"
 
 # Stop and remove containers, networks, and volumes
 echo "Stopping Docker services and removing volumes..."
-docker compose -f docker-compose.e2e.yml down -v
+# Compose still needs the required variables to be set to read the file.
+JWT_SECRET=unused S3_ACCESS_KEY=unused S3_SECRET_KEY=unused \
+    docker compose -f docker-compose.e2e.yml down -v
 
 echo ""
 echo "======================================"

@@ -2,13 +2,21 @@ name: Auto Approve
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, labeled]
 
 jobs:
   auto-approve:
     name: Auto Approve
     runs-on: ubuntu-latest
-    if: github.actor == 'trevv16' || github.actor == 'github-actions[bot]'
+    # Renovate PRs are approved only when renovate.json labelled them "automerge"
+    # (patch updates). Never majors, minors or security PRs.
+    if: >-
+      (github.event.pull_request.user.login != 'renovate[bot]' &&
+       (github.actor == 'trevv16' || github.actor == 'github-actions[bot]')) ||
+      (github.event.pull_request.user.login == 'renovate[bot]' &&
+       github.actor == 'renovate[bot]' &&
+       contains(github.event.pull_request.labels.*.name, 'automerge') &&
+       !contains(github.event.pull_request.labels.*.name, 'security'))
     permissions:
       pull-requests: write
     steps:

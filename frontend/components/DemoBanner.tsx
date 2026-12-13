@@ -1,13 +1,16 @@
+'use client';
+
+import { useDemoMode } from '@/hooks/useDemoMode';
 import { ExclamationTriangleIcon } from '@heroicons/react/20/solid';
 
 interface DemoBannerProps {
   message: string;
 }
 
-const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
-
 export default function DemoBanner({ message }: DemoBannerProps) {
-  if (!isDemoMode) return null;
+  const demoMode = useDemoMode();
+
+  if (!demoMode) return null;
 
   return (
     <div className="rounded-md bg-warning/10 border border-warning p-4 mb-4">

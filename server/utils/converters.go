@@ -5,6 +5,7 @@ import (
 
 	api "tuneslap/generated"
 	"tuneslap/models"
+	"tuneslap/services/storage"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
@@ -115,7 +116,7 @@ func ToUserResponse(user models.User) *api.UserResponse {
 		Id:        user.ID.Hex(),
 		Name:      user.Name,
 		Email:     user.Email,
-		ImageUrl:  stringPtr(user.ImageUrl),
+		ImageUrl:  stringPtr(storage.ResolveURL(user.ImageUrl, user.ID.Hex())),
 		CreatedAt: user.CreatedAt,
 		UpdatedAt: user.UpdatedAt,
 	}
@@ -143,9 +144,9 @@ func ToKeyResponse(key models.Key) *api.KeyResponse {
 		Name:         key.Name,
 		Description:  stringPtr(key.Description),
 		AudioMediaId: key.AudioMediaId.Hex(),
-		AudioUrl:     stringPtr(key.AudioUrl),
+		AudioUrl:     stringPtr(storage.PlainURL(key.AudioUrl)),
 		ImageMediaId: objectIDToString(key.ImageMediaId),
-		ImageUrl:     stringPtr(key.ImageUrl),
+		ImageUrl:     stringPtr(storage.PlainURL(key.ImageUrl)),
 		HotKey:       key.HotKey,
 		CreatedAt:    key.CreatedAt,
 		UpdatedAt:    key.UpdatedAt,
@@ -356,9 +357,9 @@ func ToMediaResponse(media models.Media) *api.MediaResponse {
 		MediaType:          media.MediaType,
 		FileName:           media.FileName,
 		Description:        stringPtr(media.Description),
-		FileUrl:            media.FileUrl,
-		ProcessedUrl:       stringPtr(media.ProcessedUrl),
-		WaveformUrl:        stringPtr(media.WaveformUrl),
+		FileUrl:            storage.ResolveURL(media.FileUrl, media.AuthorId.Hex()),
+		ProcessedUrl:       stringPtr(storage.ResolveURL(media.ProcessedUrl, media.AuthorId.Hex())),
+		WaveformUrl:        stringPtr(storage.ResolveURL(media.WaveformUrl, media.AuthorId.Hex())),
 		ContentType:        stringPtr(media.ContentType),
 		FileSize:           int32(media.FileSize),
 		Status:             media.Status,
@@ -391,7 +392,7 @@ func ToBoardResponse(board models.Board) *api.BoardResponse {
 		Name:          board.Name,
 		Description:   stringPtr(board.Description),
 		Layout:        string(board.Layout),
-		ImageUrl:      stringPtr(board.ImageUrl),
+		ImageUrl:      stringPtr(storage.ResolveURL(board.ImageUrl, board.AuthorId.Hex())),
 		Collaborators: collaborators,
 		Keys:          keys,
 		CreatedAt:     board.CreatedAt,
@@ -412,7 +413,7 @@ func BoardFromCreateRequest(req *api.CreateBoardRequest, authorId primitive.Obje
 		Name:          req.Name,
 		Description:   stringVal(req.Description),
 		Layout:        layout,
-		ImageUrl:      stringVal(req.ImageUrl),
+		ImageUrl:      storage.ToRef(stringVal(req.ImageUrl)),
 		Collaborators: []models.Collaborator{}, // Initialize as empty array, not nil
 		Keys:          []models.Key{},          // Initialize as empty array, not nil
 		CreatedAt:     time.Now(),
@@ -436,7 +437,7 @@ func BoardFromUpdateRequest(board models.Board, req *api.UpdateBoardRequest) mod
 		}
 	}
 	if req.ImageUrl != nil {
-		board.ImageUrl = *req.ImageUrl
+		board.ImageUrl = storage.ToRef(*req.ImageUrl)
 	}
 	board.UpdatedAt = time.Now()
 	return board
@@ -467,7 +468,7 @@ func MediaFromCreateRequest(req *api.CreateMediaRequest, authorId primitive.Obje
 		MediaType:   req.MediaType,
 		FileName:    req.FileName,
 		Description: stringVal(req.Description),
-		FileUrl:     req.FileUrl,
+		FileUrl:     storage.ToRef(req.FileUrl),
 		ContentType: stringVal(req.ContentType),
 		FileSize:    fileSize,
 		Dimensions:  dimensions,

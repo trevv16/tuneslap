@@ -35,7 +35,7 @@ func EnsureDemoData() error {
 		return err
 	}
 
-	// Seed demo media (audio files to MinIO)
+	// Seed demo media (audio files to object storage)
 	if err := seedDemoMedia(ctx); err != nil {
 		return err
 	}
@@ -93,7 +93,7 @@ func seedDemoUser(ctx context.Context) error {
 	return nil
 }
 
-// seedDemoMedia uploads audio files to MinIO and creates Media records
+// seedDemoMedia uploads audio files to object storage and creates Media records
 func seedDemoMedia(ctx context.Context) error {
 	mediaCollection := database.GetCollection("media")
 	audioFiles := config.GetDemoAudioFiles()
@@ -145,7 +145,7 @@ func seedDemoMedia(ctx context.Context) error {
 			} else if existingMedia.FileUrl == "" || existingMedia.ProcessedUrl == "" {
 				// File exists but URLs are missing, update the record
 				log.Printf("[Seed] Demo media %s file exists but URLs missing, updating record...", af.FileName)
-				fileURL := mediaStorage.GetFileURL(objectKey)
+				fileURL := storage.ToRef(mediaStorage.GetFileURL(objectKey))
 				if fileURL != "" {
 					opts := options.Update().SetUpsert(true)
 					_, updateErr := mediaCollection.UpdateOne(
@@ -176,7 +176,7 @@ func seedDemoMedia(ctx context.Context) error {
 			continue
 		}
 
-		// Upload to MinIO
+		// Upload to object storage
 		objectKey := storage.GetMediaKey(config.DemoUserID.Hex(), "audio", af.FileName)
 		uploadReq := storage.UploadFileRequest{
 			ObjectName:  objectKey,
@@ -193,7 +193,7 @@ func seedDemoMedia(ctx context.Context) error {
 		}
 
 		// Get the URL for the uploaded file
-		fileURL := mediaStorage.GetFileURL(objectKey)
+		fileURL := storage.ToRef(mediaStorage.GetFileURL(objectKey))
 		if fileURL == "" {
 			log.Printf("[Seed] Warning: Got empty file URL for %s after upload, skipping record creation", af.FileName)
 			continue

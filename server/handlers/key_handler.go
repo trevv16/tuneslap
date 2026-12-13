@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"time"
 	api "tuneslap/generated"
 	"tuneslap/models"
@@ -15,8 +16,11 @@ import (
 // KeyHandler provides key-specific operations for embedded keys
 type KeyHandler struct {
 	*ArrayHandler[models.Key, api.CreateKeyRequest, api.UpdateKeyRequest]
-	keyRepo *repositories.KeyRepository
+	keyRepo   *repositories.KeyRepository
+	mediaRepo *repositories.MediaRepository
 }
+
+var errMediaNotFound = errors.New("media not found")
 
 // NewKeyHandler creates a new key handler
 func NewKeyHandler() *KeyHandler {
@@ -27,7 +31,8 @@ func NewKeyHandler() *KeyHandler {
 			keyRepo.ArrayRepository,
 			keyRepo.GetValidator(),
 		),
-		keyRepo: keyRepo,
+		keyRepo:   keyRepo,
+		mediaRepo: repositories.NewMediaRepository(),
 	}
 }
 
@@ -95,6 +100,36 @@ func (h *KeyHandler) updateKeyFromRequest(request api.UpdateKeyRequest) bson.M {
 	return update
 }
 
+// validateKeyMedia checks the media IDs in a key request. A user may attach
+// media they own, or keep media that is already on a key of this board (so a
+// collaborator can edit a key without owning its sound). Anything else would
+// let a user read another user's file URL through the board response.
+func (h *KeyHandler) validateKeyMedia(board models.Board, userId primitive.ObjectID, mediaIds ...string) error {
+	onBoard := make(map[primitive.ObjectID]bool)
+	for _, key := range board.Keys {
+		onBoard[key.AudioMediaId] = true
+		onBoard[key.ImageMediaId] = true
+	}
+
+	for _, hex := range mediaIds {
+		if hex == "" {
+			continue
+		}
+		id, err := primitive.ObjectIDFromHex(hex)
+		if err != nil {
+			return errMediaNotFound
+		}
+		if !id.IsZero() && onBoard[id] {
+			continue
+		}
+		if _, err := h.mediaRepo.GetById(id, userId); err != nil {
+			return errMediaNotFound
+		}
+	}
+
+	return nil
+}
+
 // HandleCreateKey handles CREATE key using array handler
 // Requires user to be author, or collaborator with "owner" or "editor" role
 func (h *KeyHandler) HandleCreateKey(c *fiber.Ctx) error {
@@ -118,6 +153,18 @@ func (h *KeyHandler) HandleCreateKey(c *fiber.Ctx) error {
 	// Check key management permission
 	if !CanManageKeys(board, userId) {
 		return SendErrorResponse(c, fiber.StatusForbidden, "You do not have permission to manage keys on this board", nil)
+	}
+
+	// An unparseable body is rejected by HandleCreateInArray
+	var request api.CreateKeyRequest
+	if err := c.BodyParser(&request); err == nil {
+		imageMediaId := ""
+		if request.ImageMediaId != nil {
+			imageMediaId = *request.ImageMediaId
+		}
+		if err := h.validateKeyMedia(board, userId, request.AudioMediaId, imageMediaId); err != nil {
+			return SendErrorResponse(c, fiber.StatusBadRequest, "Media not found", err)
+		}
 	}
 
 	return h.HandleCreateInArray(
@@ -161,6 +208,20 @@ func (h *KeyHandler) HandleUpdateKey(c *fiber.Ctx) error {
 	// Check key management permission
 	if !CanManageKeys(board, userId) {
 		return SendErrorResponse(c, fiber.StatusForbidden, "You do not have permission to manage keys on this board", nil)
+	}
+
+	// An unparseable body is rejected by HandleUpdateInArray
+	var request api.UpdateKeyRequest
+	if err := c.BodyParser(&request); err == nil {
+		var mediaIds []string
+		for _, mediaId := range []*string{request.AudioMediaId, request.ImageMediaId} {
+			if mediaId != nil {
+				mediaIds = append(mediaIds, *mediaId)
+			}
+		}
+		if err := h.validateKeyMedia(board, userId, mediaIds...); err != nil {
+			return SendErrorResponse(c, fiber.StatusBadRequest, "Media not found", err)
+		}
 	}
 
 	return h.HandleUpdateInArray(

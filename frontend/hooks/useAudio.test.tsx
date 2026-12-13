@@ -1,4 +1,5 @@
 import { renderHook, act } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { useAudio } from './useAudio'
 
 // Mock sonner toast
@@ -225,6 +226,34 @@ describe('useAudio', () => {
     unmount()
 
     expect(mockAudioContext.close).toHaveBeenCalled()
+  })
+
+  it('should leave one open AudioContext when effects run twice', async () => {
+    const contexts: (typeof mockAudioContext)[] = []
+    ;(window.AudioContext as unknown as jest.Mock) = jest.fn(() => {
+      const context = { ...mockAudioContext, createBufferSource: jest.fn(() => mockSourceNode), close: jest.fn().mockResolvedValue(undefined) }
+      contexts.push(context)
+      return context
+    })
+
+    const { result, unmount } = renderHook(() => useAudio('https://example.com/audio.mp3'), { wrapper: StrictMode })
+
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+
+    const open = () => contexts.filter((context) => context.close.mock.calls.length === 0)
+    expect(contexts).toHaveLength(2)
+    expect(open()).toEqual([contexts[1]])
+
+    act(() => {
+      result.current.play()
+    })
+    expect(contexts[1].createBufferSource).toHaveBeenCalled()
+    expect(contexts[0].createBufferSource).not.toHaveBeenCalled()
+
+    unmount()
+    expect(open()).toHaveLength(0)
   })
 
   it('should handle case-insensitive hotkey matching', async () => {

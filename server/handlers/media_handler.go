@@ -334,6 +334,12 @@ func (h *MediaHandler) HandleGenerateUploadURL(c *fiber.Ctx) error {
 		return SendValidationErrorResponse(c, validationResult)
 	}
 
+	// Check the declared type, name and size
+	uploadResult := validation.ValidateUpload(requestBody.FileName, requestBody.ContentType, requestBody.FileSize, config.GetMaxUploadBytes())
+	if !uploadResult.IsValid {
+		return SendValidationErrorResponse(c, uploadResult)
+	}
+
 	// Check storage limit if configured
 	mediaStats, err := h.mediaRepo.GetMyMediaStats(authorId)
 	if err != nil {

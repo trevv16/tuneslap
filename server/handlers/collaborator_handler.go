@@ -5,6 +5,7 @@ import (
 	api "tuneslap/generated"
 	"tuneslap/models"
 	"tuneslap/repositories"
+	"tuneslap/services/storage"
 	"tuneslap/utils"
 
 	"github.com/gofiber/fiber/v2"
@@ -47,7 +48,8 @@ func (h *CollaboratorHandler) CollaboratorResponseMapper(collaborator models.Col
 		user, err := h.userRepo.FindOne(bson.M{"_id": collaborator.UserId})
 		if err == nil {
 			response.Name = user.Name
-			response.ImageUrl = &user.ImageUrl
+			imageURL := storage.ResolveURL(user.ImageUrl, user.ID.Hex())
+			response.ImageUrl = &imageURL
 		} else {
 			response.Name = "Unknown User"
 			response.ImageUrl = nil

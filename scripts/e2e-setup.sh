@@ -19,6 +19,12 @@ if ! docker info > /dev/null 2>&1; then
     exit 1
 fi
 
+# Throwaway credentials for this run; the stack is test-only.
+export JWT_SECRET="${JWT_SECRET:-$(openssl rand -hex 32)}"
+export S3_ACCESS_KEY="${S3_ACCESS_KEY:-$(openssl rand -hex 16)}"
+export S3_SECRET_KEY="${S3_SECRET_KEY:-$(openssl rand -hex 32)}"
+export DEMO_MODE="${DEMO_MODE:-true}"
+
 # Start services with docker compose
 echo "Starting Docker services..."
 docker compose -f docker-compose.e2e.yml up -d --wait
@@ -51,8 +57,7 @@ echo "Services running:"
 echo "  - Backend API:  http://localhost:8082"
 echo "  - MongoDB:      mongodb://localhost:27017"
 echo "  - Redis:        localhost:6379"
-echo "  - MinIO:        http://localhost:9000"
-echo "  - MinIO Console: http://localhost:9001"
+echo "  - S3 storage:   http://localhost:8333"
 echo ""
 echo "To run E2E tests:"
 echo "  cd frontend && yarn test:e2e"

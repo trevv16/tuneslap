@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 // Demo keys data - matches frontend/app/(index)/Demo.tsx fallbackKeys
 const DEMO_KEYS = [
@@ -16,6 +16,15 @@ const DEMO_KEYS = [
 const PRODUCTION_STORAGE_URL = 'https://media.tuneslap.com/tuneslap-media'
 const LOCALHOST_STORAGE_URL = 'http://localhost:9000/tuneslap-media'
 const DEMO_USER_ID = '000000000000000000000001'
+
+// Counts contexts that are still open, not constructor calls: `next dev` runs
+// React Strict Mode, which mounts each effect, closes its context and mounts again
+const openAudioContextCount = (page: Page) =>
+  page.evaluate(() => {
+    // @ts-expect-error - custom window property
+    const contexts: AudioContext[] = window.__audioContexts
+    return contexts.filter((context) => context.state !== 'closed').length
+  })
 
 test.describe('Homepage Demo Section', () => {
   test.beforeEach(async ({ page }) => {
@@ -115,7 +124,7 @@ test.describe('Homepage Demo Section', () => {
     // Track if the play function was called (regardless of whether audio buffer loaded)
     await page.addInitScript(() => {
       // @ts-expect-error - adding custom property to window
-      window.__audioContextCreated = 0
+      window.__audioContexts = []
       // @ts-expect-error - adding custom property to window
       window.__playAttempts = 0
 
@@ -125,7 +134,7 @@ test.describe('Homepage Demo Section', () => {
         constructor() {
           super()
           // @ts-expect-error - custom window property
-          window.__audioContextCreated++
+          window.__audioContexts.push(this)
         }
       }
 
@@ -148,12 +157,8 @@ test.describe('Homepage Demo Section', () => {
     // Wait for audio contexts to be created (one per key)
     await page.waitForTimeout(1500)
 
-    // Verify AudioContext instances were created (8 keys = 8 contexts)
-    const contextCount = await page.evaluate(() => {
-      // @ts-expect-error - custom window property
-      return window.__audioContextCreated || 0
-    })
-    expect(contextCount).toBe(8)
+    // One open context per key
+    expect(await openAudioContextCount(page)).toBe(8)
 
     // Click the first sound key
     const firstKey = demoSection.locator('ul[role="list"] > li').first()
@@ -193,13 +198,13 @@ test.describe('Homepage Demo Section', () => {
 
       // Track AudioContext creation
       // @ts-expect-error - adding custom property to window
-      window.__audioContextCreated = 0
+      window.__audioContexts = []
       const OriginalAudioContext = window.AudioContext
       window.AudioContext = class extends OriginalAudioContext {
         constructor() {
           super()
           // @ts-expect-error - custom window property
-          window.__audioContextCreated++
+          window.__audioContexts.push(this)
         }
       }
     })
@@ -214,12 +219,8 @@ test.describe('Homepage Demo Section', () => {
     // Wait for audio contexts to be created
     await page.waitForTimeout(1500)
 
-    // Verify AudioContext instances were created
-    const contextCount = await page.evaluate(() => {
-      // @ts-expect-error - custom window property
-      return window.__audioContextCreated || 0
-    })
-    expect(contextCount).toBe(8)
+    // One open context per key
+    expect(await openAudioContextCount(page)).toBe(8)
 
     // Press the '1' key (should trigger Applause)
     await page.keyboard.press('1')
@@ -369,13 +370,13 @@ test.describe('Homepage Demo Section - Mobile', () => {
       // We can't directly listen on the button from here,
       // but we can verify the audio system is set up
       // @ts-expect-error - adding custom property to window
-      window.__audioContextCreated = 0
+      window.__audioContexts = []
       const OriginalAudioContext = window.AudioContext
       window.AudioContext = class extends OriginalAudioContext {
         constructor() {
           super()
           // @ts-expect-error - custom window property
-          window.__audioContextCreated++
+          window.__audioContexts.push(this)
         }
       }
     })
@@ -397,12 +398,8 @@ test.describe('Homepage Demo Section - Mobile', () => {
     const demoSection = page.locator('section#demo')
     await expect(demoSection).toBeVisible()
 
-    // Verify AudioContext instances were created
-    const contextCount = await page.evaluate(() => {
-      // @ts-expect-error - custom window property
-      return window.__audioContextCreated || 0
-    })
-    expect(contextCount).toBe(8)
+    // One open context per key
+    expect(await openAudioContextCount(page)).toBe(8)
 
     // Verify buttons are present and touchable
     const soundKeys = demoSection.locator('ul[role="list"] > li')

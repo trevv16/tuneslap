@@ -10,7 +10,6 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v2"
-	"github.com/google/uuid"
 )
 
 // validateSignupRequest validates a SignupRequest from generated types
@@ -206,9 +205,14 @@ func SignInHandler(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusOK).JSON(response)
 }
 
+// ForgotPasswordHandler does not reset anything: this server has no way to
+// deliver a reset token to the account owner. It deliberately reads and writes
+// no user data, so an anonymous request cannot alter or probe an account.
+//
+// A real reset needs an outbound email service, a random single-use token
+// stored as a hash with a short expiry, a link to a frontend page that calls
+// POST /auth/reset, and a response that is identical for unknown emails.
 func ForgotPasswordHandler(c *fiber.Ctx) error {
-	handler := NewAuthHandler()
-
 	// Parse request body using generated type
 	var body api.ForgotRequest
 	if err := c.BodyParser(&body); err != nil {
@@ -221,31 +225,8 @@ func ForgotPasswordHandler(c *fiber.Ctx) error {
 		return SendValidationErrorResponse(c, validationResult)
 	}
 
-	// Fetch user by email using repository
-	user, err := handler.userRepo.GetByEmail(body.Email)
-	if err != nil {
-		// Don't reveal if user exists or not for security
-		response := api.NewForgotResponse(true, "If the email exists, a reset link has been sent")
-		return c.Status(fiber.StatusOK).JSON(response)
-	}
-
-	// Generate reset token
-	token := uuid.New().String()
-	expiry := time.Now().Add(30 * time.Minute)
-
-	// Update user with reset token using repository
-	_, err = handler.userRepo.UpdateUser(user.ID, &models.UpdateUserRequest{
-		ResetToken:     &token,
-		ResetExpiresAt: &expiry,
-	})
-	if err != nil {
-		return SendErrorResponse(c, fiber.StatusInternalServerError, "Error updating user", err)
-	}
-
-	// TODO: Send email with reset link/token here
-
-	response := api.NewForgotResponse(true, "If the email exists, a reset link has been sent")
-	return c.Status(fiber.StatusOK).JSON(response)
+	response := api.NewForgotResponse(false, "Password reset by email is not available on this server. Contact the server administrator.")
+	return c.Status(fiber.StatusNotImplemented).JSON(response)
 }
 
 func ResetPasswordHandler(c *fiber.Ctx) error {

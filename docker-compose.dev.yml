@@ -16,16 +16,22 @@ services:
       - PORT=8082
       # App config
       - DATABASE=${DATABASE:-tuneslap}
-      - JWT_SECRET=${JWT_SECRET:-dev-secret-change-in-production}
-      - DEMO_MODE=${DEMO_MODE:-true}
+      - JWT_SECRET=${JWT_SECRET:?run scripts/init-env.sh}
+      - DEMO_MODE=${DEMO_MODE:-false}
       - AUTH_ENABLED=${AUTH_ENABLED:-true}
-      # Storage configuration (defaults to MinIO)
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
+      - MAX_UPLOAD_BYTES=${MAX_UPLOAD_BYTES:-}
+      # Storage: any S3-compatible API
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001,http://localhost:8081}
       - STORAGE_PROVIDER=${STORAGE_PROVIDER:-s3}
-      - S3_ENDPOINT=${S3_ENDPOINT:-http://minio:9000}
-      - S3_EXTERNAL_ENDPOINT=${S3_EXTERNAL_ENDPOINT:-http://localhost:9000}
+      # Unset means the bundled server. Set but empty means AWS S3.
+      - S3_ENDPOINT=${S3_ENDPOINT-http://s3:8333}
+      - S3_EXTERNAL_ENDPOINT=${S3_EXTERNAL_ENDPOINT-http://localhost:8333}
+      - S3_PUBLIC_URL=${S3_PUBLIC_URL:-}
+      - S3_FORCE_PATH_STYLE=${S3_FORCE_PATH_STYLE:-}
       - S3_REGION=${S3_REGION:-us-east-1}
-      - S3_ACCESS_KEY=${S3_ACCESS_KEY:-minioadmin}
-      - S3_SECRET_KEY=${S3_SECRET_KEY:-minioadmin}
+      - S3_ACCESS_KEY=${S3_ACCESS_KEY:?run scripts/init-env.sh}
+      - S3_SECRET_KEY=${S3_SECRET_KEY:?run scripts/init-env.sh}
       - MEDIA_BUCKET=${MEDIA_BUCKET:-tuneslap-media}
       - USER_UPLOADS_BUCKET=${USER_UPLOADS_BUCKET:-tuneslap-uploads}
     volumes:
@@ -40,10 +46,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
-        condition: service_started
-      createbuckets:
+      s3-init:
         condition: service_completed_successfully
+        required: false
     restart: unless-stopped
     networks:
       - tuneslap-network
@@ -55,9 +60,12 @@ services:
     ports:
       - "3001:3001"
     environment:
-      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8082/api/v1}
+      - NEXT_PUBLIC_API_URL=${API_URL:-http://localhost:8082/api/v1}
+      - API_URL=${API_URL:-http://localhost:8082/api/v1}
+      - DEMO_MODE=${DEMO_MODE:-false}
+      - DEMO_MEDIA_URL=${S3_PUBLIC_URL:-http://localhost:8333/tuneslap-media}
       - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-http://localhost:3001}
-      - NEXT_PUBLIC_DEMO_MODE=${DEMO_MODE:-true}
+      - NEXT_PUBLIC_DEMO_MODE=${DEMO_MODE:-false}
       - AUTH_ENABLED=${AUTH_ENABLED:-true}
       - INTERNAL_API_URL=${INTERNAL_API_URL:-http://server:8082/api/v1}
       - WATCHPACK_POLLING=true
@@ -78,7 +86,7 @@ services:
   mongodb:
     image: mongo:6
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     attach: false # Don't attach to the console for cleaner logs in dev
     volumes:
       - mongodb_data:/data/db
@@ -95,7 +103,7 @@ services:
   redis:
     image: redis:alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     restart: unless-stopped
@@ -107,49 +115,47 @@ services:
       timeout: 3s
       retries: 5
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    ports:
-      - "9000:9000"
-      - "9001:9001"
+  # Optional bundled object storage (SeaweedFS, Apache-2.0). Enable with
+  # COMPOSE_PROFILES=storage, or point the S3_* variables at your own.
+  s3:
+    profiles: [storage]
+    image: chrislusf/seaweedfs:${SEAWEEDFS_VERSION:-4.57}
+    # The default volume limit is too low for two buckets, hence the last two flags.
+    command: server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=8333 -volume.max=100 -master.volumeSizeLimitMB=1024
     environment:
-      - MINIO_ROOT_USER=${S3_ACCESS_KEY:-minioadmin}
-      - MINIO_ROOT_PASSWORD=${S3_SECRET_KEY:-minioadmin}
+      - AWS_ACCESS_KEY_ID=${S3_ACCESS_KEY:?run scripts/init-env.sh}
+      - AWS_SECRET_ACCESS_KEY=${S3_SECRET_KEY:?run scripts/init-env.sh}
+    ports:
+      - "127.0.0.1:8333:8333"
     volumes:
-      - minio_data:/data
+      - s3_data:/data
     restart: unless-stopped
     networks:
       - tuneslap-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 30s
-      timeout: 20s
-      retries: 3
 
-  createbuckets:
-    image: minio/mc:latest
+  s3-init:
+    profiles: [storage]
+    image: amazon/aws-cli:2.43.7
     depends_on:
-      minio:
-        condition: service_started
-    entrypoint: >
-      /bin/sh -c "
-      sleep 5;
-      mc alias set myminio http://minio:9000 ${S3_ACCESS_KEY:-minioadmin} ${S3_SECRET_KEY:-minioadmin};
-      mc mb myminio/tuneslap-media --ignore-existing;
-      mc mb myminio/tuneslap-uploads --ignore-existing;
-      mc anonymous set public myminio/tuneslap-media;
-      mc anonymous set public myminio/tuneslap-uploads;
-      echo 'Buckets created successfully';
-      "
+      - s3
     environment:
-      - S3_ACCESS_KEY=${S3_ACCESS_KEY:-minioadmin}
-      - S3_SECRET_KEY=${S3_SECRET_KEY:-minioadmin}
+      - AWS_ACCESS_KEY_ID=${S3_ACCESS_KEY:?run scripts/init-env.sh}
+      - AWS_SECRET_ACCESS_KEY=${S3_SECRET_KEY:?run scripts/init-env.sh}
+      - AWS_DEFAULT_REGION=${S3_REGION:-us-east-1}
+      - MEDIA_BUCKET=${MEDIA_BUCKET:-tuneslap-media}
+      - USER_UPLOADS_BUCKET=${USER_UPLOADS_BUCKET:-tuneslap-uploads}
+      - APP_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:3001,http://localhost:8081}
+    volumes:
+      - ./scripts/init-buckets.sh:/init-buckets.sh:ro
+    entrypoint: ["/bin/sh", "/init-buckets.sh", "http://s3:8333"]
     networks:
       - tuneslap-network
-    restart: no
+    restart: "no"
 
   openapi:
+    profiles: [docs]
+    environment:
+      - API_URL=${API_URL:-http://localhost:8082/api/v1}
     build:
       context: ./openapi
       dockerfile: Dockerfile
@@ -164,7 +170,7 @@ services:
 volumes:
   mongodb_data:
   redis_data:
-  minio_data:
+  s3_data:
   frontend_node_modules:
   frontend_next:
 

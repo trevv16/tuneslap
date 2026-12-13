@@ -4,6 +4,7 @@ import (
 	"time"
 	api "tuneslap/generated"
 	"tuneslap/models"
+	"tuneslap/services/storage"
 	"tuneslap/validation"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -67,7 +68,7 @@ func (r *UserRepository) UpdateMe(authorId primitive.ObjectID, updateData *api.U
 		update["$set"].(bson.M)["name"] = updateData.GetName()
 	}
 	if updateData.ImageUrl != nil {
-		update["$set"].(bson.M)["imageUrl"] = updateData.GetImageUrl()
+		update["$set"].(bson.M)["imageUrl"] = storage.ToRef(updateData.GetImageUrl())
 	}
 
 	// Only update if there are fields to update
@@ -79,16 +80,21 @@ func (r *UserRepository) UpdateMe(authorId primitive.ObjectID, updateData *api.U
 	return r.Update(authorId, update)
 }
 
-// UpdateUser updates any user by ID
+// UpdateUser updates any user by ID. Empty name, image and password hash are
+// left unchanged; the reset token and expiry are always written, so nil clears them.
 func (r *UserRepository) UpdateUser(id primitive.ObjectID, updateData *models.UpdateUserRequest) (models.User, error) {
-	update := bson.M{
-		"$set": bson.M{
-			"name":           updateData.Name,
-			"imageUrl":       updateData.ImageUrl,
-			"resetToken":     updateData.ResetToken,
-			"resetExpiresAt": updateData.ResetExpiresAt,
-			"passwordHash":   updateData.PasswordHash,
-		},
+	set := bson.M{
+		"resetToken":     updateData.ResetToken,
+		"resetExpiresAt": updateData.ResetExpiresAt,
 	}
-	return r.Update(id, update)
+	if updateData.Name != "" {
+		set["name"] = updateData.Name
+	}
+	if updateData.ImageUrl != "" {
+		set["imageUrl"] = updateData.ImageUrl
+	}
+	if updateData.PasswordHash != "" {
+		set["passwordHash"] = updateData.PasswordHash
+	}
+	return r.Update(id, bson.M{"$set": set})
 }

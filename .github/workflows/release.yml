@@ -58,6 +58,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@29109295f81e9208d7d86ff1c6c12d2833863392 # v3.6.0
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
@@ -74,22 +77,17 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "VERSION=$VERSION" >> $GITHUB_ENV
 
-      - name: Set build args for frontend
-        id: build-args
-        if: matrix.image == 'frontend'
-        run: |
-          echo "args<<EOF" >> $GITHUB_OUTPUT
-          echo "NEXT_PUBLIC_API_URL=${{ secrets.NEXT_PUBLIC_API_URL || 'http://localhost:8082' }}" >> $GITHUB_OUTPUT
-          echo "NEXT_PUBLIC_SITE_URL=${{ secrets.NEXT_PUBLIC_SITE_URL || 'http://localhost:3001' }}" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
       - name: Build and push ${{ matrix.image }} image
         uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           push: true
-          build-args: ${{ steps.build-args.outputs.args }}
+          platforms: linux/amd64,linux/arm64
+          # No build args: public images keep the localhost defaults from the
+          # Dockerfile and take real addresses from the environment at runtime.
+          provenance: true
+          sbom: true
           tags: |
             trevva/tuneslap-${{ matrix.image }}:latest
             trevva/tuneslap-${{ matrix.image }}:${{ env.VERSION }}

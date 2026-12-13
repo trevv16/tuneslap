@@ -1,5 +1,5 @@
 # Start from golang base image
-FROM golang:1.25-bookworm AS builder
+FROM golang:1.26-bookworm AS builder
 
 # Install build dependencies (required for bimg/libvips) and code generation tools
 # Install Node.js 24 from NodeSource for openapi-generator
@@ -62,6 +62,10 @@ COPY --from=builder /workspace/server/main .
 # Without these, findDemoAudioFile cannot resolve /app/assets/demo/*.mp3 and
 # demo seeding silently skips every upload.
 COPY --from=builder /workspace/server/assets ./assets
+
+# Run as an unprivileged user
+RUN useradd --system --uid 10001 --user-group --create-home app
+USER 10001
 
 # Set environment variables
 # We do NOT set GO_ENV=production here because the application logic 

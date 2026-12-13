@@ -1,42 +1,25 @@
 # Storage
 
-TuneSlap uses a pluggable storage interface that supports multiple providers. The default is S3-compatible storage (including MinIO for local development), with Google Cloud Storage available for production.
+TuneSlap uses a pluggable storage interface. The default provider works with any
+S3-compatible API. Google Cloud Storage is also supported. To set storage up for
+a deployment, follow [Object storage](../SELF_HOSTING.md#object-storage) in the
+self-hosting guide, which also lists every `S3_*` setting.
 
 ## Providers
 
 ### S3-Compatible (Default)
 
-Works with AWS S3, MinIO, Cloudflare R2, DigitalOcean Spaces, and other S3-compatible services.
-
-**Environment Variables:**
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `STORAGE_PROVIDER` | No | Set to `s3` (default if not set) |
-| `S3_ENDPOINT` | Yes* | Endpoint URL (e.g., `http://minio:9000`). Required for non-AWS S3. |
-| `S3_EXTERNAL_ENDPOINT` | No | Public endpoint for media URLs. See [External Endpoint Configuration](#external-endpoint-configuration) below. |
-| `S3_REGION` | No | AWS region (defaults to `us-east-1`) |
-| `S3_ACCESS_KEY` | Yes | Access key ID |
-| `S3_SECRET_KEY` | Yes | Secret access key |
-| `USER_UPLOADS_BUCKET` | Yes | Bucket for raw user uploads |
-| `MEDIA_BUCKET` | Yes | Bucket for processed media |
-
-*Not required for AWS S3.
+`STORAGE_PROVIDER=s3`, or unset.
 
 ### Google Cloud Storage
 
-For production deployments on Google Cloud.
+Set `STORAGE_PROVIDER=gcs`, plus:
 
-**Environment Variables:**
-
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `STORAGE_PROVIDER` | Yes | Set to `gcs` |
-| `GOOGLE_APPLICATION_CREDENTIALS` | No | Path to service account JSON (uses ADC if not set) |
-| `GOOGLE_PRIVATE_KEY_PATH` | Yes | Path to service account key file for signed URLs |
-| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | No | Service account email (read from key file if not set) |
-| `USER_UPLOADS_BUCKET` | Yes | Bucket for raw user uploads |
-| `MEDIA_BUCKET` | Yes | Bucket for processed media |
+- `GOOGLE_PRIVATE_KEY_PATH`: service account key file, used to sign URLs. It
+  [must be readable by UID 10001](../DEPLOYMENT.md#key-file-permissions)
+- `GOOGLE_APPLICATION_CREDENTIALS`: optional, otherwise default credentials
+- `GOOGLE_SERVICE_ACCOUNT_EMAIL`: required by the config check
+- `USER_UPLOADS_BUCKET` and `MEDIA_BUCKET`
 
 ## Two-Bucket Architecture
 
@@ -83,88 +66,18 @@ Examples:
 
 The helper function `storage.GetMediaKey()` generates these keys.
 
-## External Endpoint Configuration
+## What the database stores
 
-The `S3_EXTERNAL_ENDPOINT` variable is critical for production deployments. It controls the URL that gets stored in the database for media files and must be accessible from the browser.
+URL fields hold references to objects, not addresses:
 
-**How it works:**
+- `storage://media/{key}`: resolved to the public URL of the media bucket
+- `storage://uploads/{key}`: resolved to a signed URL that expires after six
+  hours, and only for keys under the record owner's prefix
 
-1. `S3_ENDPOINT` is used internally by the server to communicate with MinIO (e.g., `http://minio:9000`)
-2. `S3_EXTERNAL_ENDPOINT` is used to build public URLs stored in the database (e.g., `https://media.tuneslap.com`)
-
-**Example URLs generated:**
-
-| Environment | S3_EXTERNAL_ENDPOINT | Stored URL |
-|-------------|---------------------|------------|
-| Development | `http://localhost:9000` | `http://localhost:9000/tuneslap-media/userId/audio/file.mp3` |
-| Production | `https://media.tuneslap.com` | `https://media.tuneslap.com/tuneslap-media/userId/audio/file.mp3` |
-
-**Configuration examples:**
-
-```bash
-# Development (localhost)
-S3_ENDPOINT=http://minio:9000
-S3_EXTERNAL_ENDPOINT=http://localhost:9000
-
-# Production (custom domain)
-S3_ENDPOINT=http://minio:9000
-S3_EXTERNAL_ENDPOINT=https://media.tuneslap.com
-```
-
-For production, configure your reverse proxy to route `media.tuneslap.com` to MinIO port 9000.
-
-## Local Development with MinIO
-
-Use `docker-compose.dev.yml` for local development, which defaults to localhost URLs:
-
-```yaml
-minio:
-  image: minio/minio:latest
-  command: server /data --console-address ":9001"
-  ports:
-    - "9000:9000"   # API
-    - "9001:9001"   # Web console
-  environment:
-    - MINIO_ROOT_USER=minioadmin
-    - MINIO_ROOT_PASSWORD=minioadmin
-```
-
-Access the MinIO console at `http://localhost:9001` with credentials `minioadmin/minioadmin`.
-
-Buckets are created automatically by the `createbuckets` service on startup.
-
-## CORS Configuration
-
-For direct uploads from the browser, buckets need CORS configured to allow PUT requests.
-
-### MinIO
-
-MinIO allows all origins by default in development. For production, configure via `mc`:
-
-```bash
-mc anonymous set public myminio/tuneslap-uploads
-```
-
-### GCS
-
-Update bucket CORS via `gsutil`:
-
-```bash
-gsutil cors set cors.json gs://your-bucket-name
-```
-
-Example `cors.json`:
-
-```json
-[
-  {
-    "origin": ["https://tuneslap.com"],
-    "method": ["GET", "PUT", "POST"],
-    "responseHeader": ["Content-Type"],
-    "maxAgeSeconds": 3600
-  }
-]
-```
+Anything else, such as an external image address, is stored as given. The
+conversion lives in `server/services/storage/refs.go`: `ToRef` on the way in,
+`ResolveURL` on the way out. Records written by older versions are converted by
+[`migrate-storage-urls`](../SELF_HOSTING.md#upgrading).
 
 ## Related
 

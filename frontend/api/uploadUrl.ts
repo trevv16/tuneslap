@@ -1,8 +1,4 @@
-const rawBaseUrl = process.env.NEXT_PUBLIC_API_URL;
-const BASE_URL =
-  rawBaseUrl && rawBaseUrl.trim() !== ''
-    ? rawBaseUrl
-    : 'https://api.tuneslap.com/api/v1';
+import { getPublicApiUrl } from '@/utils/runtimeEnv';
 
 export interface GenerateUploadUrlRequest {
   fileName: string;
@@ -26,7 +22,7 @@ export async function generateUploadUrl(
   data: GenerateUploadUrlRequest
 ): Promise<GenerateUploadUrlResponse> {
   try {
-    const response = await fetch(`${BASE_URL}/media/upload-url`, {
+    const response = await fetch(`${getPublicApiUrl()}/media/upload-url`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

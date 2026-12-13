@@ -25,10 +25,11 @@ COPY scripts ./scripts
 COPY frontend ./frontend
 COPY --from=deps /workspace/frontend/node_modules ./frontend/node_modules
 
-# Accept build arguments
-ARG NEXT_PUBLIC_API_URL
-ARG NEXT_PUBLIC_SITE_URL
-ARG NEXT_PUBLIC_DEMO_MODE
+# Build-time defaults. API_URL and DEMO_MODE can be changed when the container
+# starts, so published images carry localhost values.
+ARG NEXT_PUBLIC_API_URL=http://localhost:8082/api/v1
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3001
+ARG NEXT_PUBLIC_DEMO_MODE=false
 
 # Set environment variables for build time
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL

@@ -176,3 +176,17 @@ func TestLoadENV_EnvironmentVariableHandling(t *testing.T) {
 		})
 	}
 }
+
+func TestGetCORSAllowedOrigins(t *testing.T) {
+	cases := map[string]string{
+		"":  defaultCORSOrigins,
+		"*": defaultCORSOrigins,
+		" https://a.example.com/ , *, https://b.example.com": "https://a.example.com,https://b.example.com",
+	}
+	for value, want := range cases {
+		t.Setenv("CORS_ALLOWED_ORIGINS", value)
+		if got := GetCORSAllowedOrigins(); got != want {
+			t.Errorf("GetCORSAllowedOrigins(%q) = %q, want %q", value, got, want)
+		}
+	}
+}

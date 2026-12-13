@@ -5,7 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -16,20 +19,23 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 )
 
-// S3Storage implements ObjectStorage using AWS S3-compatible storage (S3, MinIO, Cloudflare R2, etc.)
+// S3Storage implements ObjectStorage for any S3-compatible API
 type S3Storage struct {
-	client           *s3.Client
-	bucketName       string
-	endpoint         string
-	externalEndpoint string // External endpoint for presigned URLs (for browser access)
-	region           string
-	accessKey        string
-	secretKey        string
+	client        *s3.Client
+	presignClient *s3.PresignClient
+	bucketName    string
+	publicURL     string // S3_PUBLIC_URL, media bucket only
+	browserURL    string // endpoint as browsers reach it; empty for AWS
+	pathStyle     bool
 }
 
-// NewS3Storage creates a new S3Storage instance
+// NewS3Storage creates a new S3Storage instance.
+//
+// Besides its arguments it reads:
+//   - S3_EXTERNAL_ENDPOINT: endpoint browsers use, if it differs from endpoint
+//   - S3_FORCE_PATH_STYLE: "true" or "false"; defaults to true when an endpoint is set
+//   - S3_PUBLIC_URL: base URL objects in MEDIA_BUCKET are served from
 func NewS3Storage(ctx context.Context, bucketName, endpoint, region, accessKey, secretKey string) (*S3Storage, error) {
-	// Build AWS config
 	cfg, err := config.LoadDefaultConfig(ctx,
 		config.WithRegion(region),
 		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(accessKey, secretKey, "")),
@@ -38,32 +44,51 @@ func NewS3Storage(ctx context.Context, bucketName, endpoint, region, accessKey, 
 		return nil, fmt.Errorf("failed to load AWS config: %w", err)
 	}
 
-	// If endpoint is provided, use it for S3-compatible services (MinIO, etc.)
-	if endpoint != "" {
-		cfg.BaseEndpoint = aws.String(endpoint)
-	}
-
-	client := s3.NewFromConfig(cfg, func(o *s3.Options) {
-		if endpoint != "" {
-			o.UsePathStyle = true // Required for MinIO
-		}
-	})
-
-	// Get external endpoint for presigned URLs (for browser access)
-	// Defaults to endpoint if not set, but can be overridden for Docker internal/external URL differences
 	externalEndpoint := os.Getenv("S3_EXTERNAL_ENDPOINT")
 	if externalEndpoint == "" {
 		externalEndpoint = endpoint
 	}
 
+	pathStyle := endpoint != ""
+	if value := os.Getenv("S3_FORCE_PATH_STYLE"); value != "" {
+		pathStyle, err = strconv.ParseBool(value)
+		if err != nil {
+			return nil, fmt.Errorf("S3_FORCE_PATH_STYLE must be true or false, got %q", value)
+		}
+	}
+
+	newClient := func(baseEndpoint string) *s3.Client {
+		return s3.NewFromConfig(cfg, func(o *s3.Options) {
+			if baseEndpoint != "" {
+				o.BaseEndpoint = aws.String(baseEndpoint)
+			}
+			o.UsePathStyle = pathStyle
+			// Many S3-compatible servers reject the SDK's default checksums,
+			// and they break presigned browser uploads.
+			o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
+			o.ResponseChecksumValidation = aws.ResponseChecksumValidationWhenRequired
+		})
+	}
+
+	client := newClient(endpoint)
+	presignBase := client
+	if externalEndpoint != endpoint {
+		// Signatures cover the host, so sign against the host the browser will call.
+		presignBase = newClient(externalEndpoint)
+	}
+
+	publicURL := ""
+	if bucketName == os.Getenv("MEDIA_BUCKET") {
+		publicURL = strings.TrimRight(os.Getenv("S3_PUBLIC_URL"), "/")
+	}
+
 	return &S3Storage{
-		client:           client,
-		bucketName:       bucketName,
-		endpoint:         endpoint,
-		externalEndpoint: externalEndpoint,
-		region:           region,
-		accessKey:        accessKey,
-		secretKey:        secretKey,
+		client:        client,
+		presignClient: s3.NewPresignClient(presignBase),
+		bucketName:    bucketName,
+		publicURL:     publicURL,
+		browserURL:    strings.TrimRight(externalEndpoint, "/"),
+		pathStyle:     pathStyle,
 	}, nil
 }
 
@@ -84,7 +109,6 @@ func (s *S3Storage) UploadFile(ctx context.Context, req UploadFileRequest) error
 		Key:         aws.String(req.ObjectName),
 		Body:        file,
 		ContentType: aws.String(req.ContentType),
-		ACL:         types.ObjectCannedACLPublicRead,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to upload file: %w", err)
@@ -159,37 +183,10 @@ func (s *S3Storage) FileExists(ctx context.Context, objectName string) (bool, er
 	return true, nil
 }
 
-// GenerateSignedUploadURL generates a presigned URL for uploading to S3
+// GenerateSignedUploadURL generates a presigned URL for uploading to S3.
+// Content-Type is not part of the signature: the browser sends it unsigned.
 func (s *S3Storage) GenerateSignedUploadURL(ctx context.Context, objectName, contentType string, expires time.Duration) (string, error) {
-	// Use external endpoint for presigning if different from internal endpoint
-	// This ensures the signature is valid for the external URL
-	var presignClient *s3.PresignClient
-	if s.externalEndpoint != "" && s.endpoint != "" && s.externalEndpoint != s.endpoint {
-		// Create a separate config and client for presigning with external endpoint
-		cfg, err := config.LoadDefaultConfig(ctx,
-			config.WithRegion(s.region),
-			config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(s.accessKey, s.secretKey, "")),
-		)
-		if err != nil {
-			return "", fmt.Errorf("failed to load AWS config for presigning: %w", err)
-		}
-
-		cfg.BaseEndpoint = aws.String(s.externalEndpoint)
-		externalClient := s3.NewFromConfig(cfg, func(o *s3.Options) {
-			o.UsePathStyle = true // Required for MinIO
-		})
-		presignClient = s3.NewPresignClient(externalClient)
-	} else {
-		presignClient = s3.NewPresignClient(s.client)
-	}
-
-	// Note: We don't include ContentType or ACL in the signed request because:
-	// 1. AWS SDK Go v2 doesn't automatically include ContentType in signed headers
-	// 2. Browsers will send Content-Type as an unsigned header, which MinIO accepts
-	// 3. ACL headers (x-amz-acl) shouldn't be signed for browser uploads as browsers don't send them
-	// The contentType parameter is kept for API compatibility but not used in signing
-	// ACL can be set server-side after upload if needed
-	request, err := presignClient.PresignPutObject(ctx, &s3.PutObjectInput{
+	request, err := s.presignClient.PresignPutObject(ctx, &s3.PutObjectInput{
 		Bucket: aws.String(s.bucketName),
 		Key:    aws.String(objectName),
 	}, func(opts *s3.PresignOptions) {
@@ -204,29 +201,7 @@ func (s *S3Storage) GenerateSignedUploadURL(ctx context.Context, objectName, con
 
 // GenerateSignedDownloadURL generates a presigned URL for downloading from S3
 func (s *S3Storage) GenerateSignedDownloadURL(ctx context.Context, objectName string, expires time.Duration) (string, error) {
-	// Use external endpoint for presigning if different from internal endpoint
-	// This ensures the signature is valid for the external URL
-	var presignClient *s3.PresignClient
-	if s.externalEndpoint != "" && s.endpoint != "" && s.externalEndpoint != s.endpoint {
-		// Create a separate config and client for presigning with external endpoint
-		cfg, err := config.LoadDefaultConfig(ctx,
-			config.WithRegion(s.region),
-			config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(s.accessKey, s.secretKey, "")),
-		)
-		if err != nil {
-			return "", fmt.Errorf("failed to load AWS config for presigning: %w", err)
-		}
-
-		cfg.BaseEndpoint = aws.String(s.externalEndpoint)
-		externalClient := s3.NewFromConfig(cfg, func(o *s3.Options) {
-			o.UsePathStyle = true // Required for MinIO
-		})
-		presignClient = s3.NewPresignClient(externalClient)
-	} else {
-		presignClient = s3.NewPresignClient(s.client)
-	}
-
-	request, err := presignClient.PresignGetObject(ctx, &s3.GetObjectInput{
+	request, err := s.presignClient.PresignGetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(s.bucketName),
 		Key:    aws.String(objectName),
 	}, func(opts *s3.PresignOptions) {
@@ -244,17 +219,21 @@ func (s *S3Storage) GetBucketName() string {
 	return s.bucketName
 }
 
-// GetFileURL returns the public URL for a file
+// GetFileURL returns the unsigned URL for a file. It is only fetchable if the
+// bucket allows anonymous reads, which TuneSlap expects of the media bucket only.
 func (s *S3Storage) GetFileURL(objectName string) string {
-	endpoint := s.externalEndpoint
-	if endpoint == "" {
-		endpoint = s.endpoint
+	if s.publicURL != "" {
+		return s.publicURL + "/" + objectName
 	}
 
-	if endpoint != "" {
-		// For MinIO or custom endpoints, construct URL manually
-		return fmt.Sprintf("%s/%s/%s", endpoint, s.bucketName, objectName)
+	if s.browserURL != "" {
+		if !s.pathStyle {
+			if u, err := url.Parse(s.browserURL); err == nil && u.Host != "" {
+				return fmt.Sprintf("%s://%s.%s%s/%s", u.Scheme, s.bucketName, u.Host, u.Path, objectName)
+			}
+		}
+		return fmt.Sprintf("%s/%s/%s", s.browserURL, s.bucketName, objectName)
 	}
-	// For AWS S3, use standard S3 URL format
+
 	return fmt.Sprintf("https://%s.s3.amazonaws.com/%s", s.bucketName, objectName)
 }

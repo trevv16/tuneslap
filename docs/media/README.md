@@ -7,7 +7,7 @@ This section documents the media handling system in TuneSlap, covering file uplo
 ## Contents
 
 - [Upload Flow](./upload-flow.md) - How files are uploaded using signed URLs and direct-to-storage transfers.
-- [Storage](./storage.md) - Object storage interface supporting GCS and S3/MinIO.
+- [Storage](./storage.md) - Object storage interface supporting any S3-compatible API and GCS.
 - [Processing](./processing.md) - Audio and image processing parameters and pipelines.
 - [Async Operations](./async-operations.md) - Background task queue for media processing.
 
