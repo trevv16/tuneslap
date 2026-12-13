@@ -1,20 +1,10 @@
 name: Continuous Integration
 
 on:
+  # No paths-ignore here: the ruleset requires these checks, and a skipped
+  # workflow never reports them, which leaves the pull request blocked for good.
   pull_request:
     branches: [main]
-    paths-ignore:
-      - '*.md'
-      - 'docs/**'
-      - '.cursor/**'
-      - '.github/workflows/auto-approve.yml'
-      - '.github/workflows/release.yml'
-      - '.changeset/config.json'
-      - 'infra/**'
-      - 'LICENSE'
-      - 'renovate.json'
-      - '.vscode/**'
-      - '.husky/**'
 
   push:
     branches: [main]
