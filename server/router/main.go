@@ -23,7 +23,7 @@ func SetupRoutes(app *fiber.App) {
 	apiV1 := app.Group("/api/v1")
 
 	// auth
-	auth := apiV1.Group("/auth")
+	auth := apiV1.Group("/auth", handlers.RequireAuthEnabled)
 	auth.Post("/signup", handlers.SignUpHandler)
 	auth.Post("/signin", handlers.SignInHandler)
 	auth.Post("/forgot", handlers.ForgotPasswordHandler)

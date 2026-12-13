@@ -15,6 +15,10 @@ Place your demo audio files in this directory. They will be uploaded to MinIO wh
 | boing.mp3 | Boing/spring sound effect | 3-10 seconds |
 | tada.mp3 | Ta-da/fanfare sound effect | 3-10 seconds |
 
+## Credits
+
+Authors, sources and licenses of the shipped files are listed in [CREDITS.txt](../../../frontend/public/demo/CREDITS.txt). These files keep their own licenses; the MIT license does not cover them. The air horn is "DJ airhorn sound" by pfranzen, CC0, https://freesound.org/s/528807/.
+
 ## Finding Free Sound Effects
 
 - [Freesound.org](https://freesound.org) - Creative Commons licensed sounds

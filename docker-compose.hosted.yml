@@ -1,0 +1,11 @@
+# Showcase site (tuneslap.com): web app only. No API, database, Redis or object storage.
+# For a full self-hosted install use docker-compose.deploy.yml
+
+services:
+  frontend:
+    image: trevva/tuneslap-frontend:latest
+    ports:
+      - "3001:3001"
+    environment:
+      - AUTH_ENABLED=false
+    restart: unless-stopped

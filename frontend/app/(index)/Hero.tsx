@@ -1,7 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 
-export default function Hero() {
+export default function Hero({ authEnabled }: { authEnabled: boolean }) {
   return (
     <div className="relative pt-14">
       <div
@@ -27,10 +27,10 @@ export default function Hero() {
             </p>
             <div className="mt-10 flex items-center justify-center gap-x-6">
               <Link
-                href="/auth/signup"
+                href={authEnabled ? "/auth/signup" : "https://github.com/trevv16/tuneslap"}
                 className="rounded-md bg-accent px-3.5 py-2.5 text-sm font-semibold text-inverted shadow-xs hover:bg-highlight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
               >
-                Start Your Soundboard
+                {authEnabled ? "Start Your Soundboard" : "View on GitHub"}
               </Link>
               <Link href="#demo" className="text-sm/6 font-semibold text-base">
                 Try Demo <span aria-hidden="true">→</span>

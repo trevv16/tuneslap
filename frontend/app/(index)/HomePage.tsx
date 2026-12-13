@@ -6,16 +6,16 @@ import Footer from "./Footer"
 import Header from "./Header"
 import Hero from "./Hero"
 
-export default function HomePage() {
+export default function HomePage({ authEnabled }: { authEnabled: boolean }) {
   return (
     <div className="bg-base">
-      <Header />
+      <Header authEnabled={authEnabled} />
       <main className="isolate">
-        <Hero />
+        <Hero authEnabled={authEnabled} />
         <Demo />
         <Features />
         <FAQ />
-        <CTA />
+        <CTA authEnabled={authEnabled} />
       </main>
       <Footer />
     </div>

@@ -118,7 +118,7 @@ For example:
 |-------|-------|----------|
 | 401 Unauthorized | Missing or invalid JWT | Re-authenticate |
 | 400 Bad Request | Invalid file type or size | Check file before upload |
-| 413 Payload Too Large | File exceeds storage limit | Reduce file size or upgrade plan |
+| 413 Payload Too Large | File exceeds storage limit | Reduce file size or raise `MAX_STORAGE_BYTES` |
 | 500 Internal Server Error | Storage service unavailable | Retry later |
 
 ## Related
