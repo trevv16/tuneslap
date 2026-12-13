@@ -8,10 +8,12 @@ jobs:
   auto-approve:
     name: Auto Approve
     runs-on: ubuntu-latest
+    # GitHub does not let this token approve PRs it opened (version packages).
     # Renovate PRs are approved only when renovate.json labelled them "automerge"
     # (patch updates). Never majors, minors or security PRs.
     if: >-
       (github.event.pull_request.user.login != 'renovate[bot]' &&
+       github.event.pull_request.user.login != 'github-actions[bot]' &&
        (github.actor == 'trevv16' || github.actor == 'github-actions[bot]')) ||
       (github.event.pull_request.user.login == 'renovate[bot]' &&
        github.actor == 'renovate[bot]' &&

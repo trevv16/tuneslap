@@ -19,6 +19,18 @@ if [ "$GENERATE_FRONTEND" = false ] && [ "$GENERATE_BACKEND" = false ]; then
     exit 1
 fi
 
+# The generator jar is downloaded from Maven Central on first use, which rate
+# limits shared CI runners (HTTP 429), so retry.
+openapi_generate() {
+    local attempt
+    for attempt in 1 2 3; do
+        npx @openapitools/openapi-generator-cli generate "$@" && return 0
+        echo "openapi-generator failed (attempt $attempt of 3)" >&2
+        if [ "$attempt" -lt 3 ]; then sleep $((attempt * 30)); fi
+    done
+    return 1
+}
+
 echo "🚀 Bundling OpenAPI spec..."
 npx swagger-cli bundle --dereference openapi/openapi.yaml -o openapi/bundled.json
 
@@ -37,7 +49,7 @@ if [ "$GENERATE_BACKEND" = true ]; then
 
     # Generate Go types using openapi-generator-cli
     # Run from project root, output to server/generated
-    npx @openapitools/openapi-generator-cli generate \
+    openapi_generate \
       -i openapi/bundled.json \
       -g go \
       -o server/generated \
@@ -78,7 +90,7 @@ if [ "$GENERATE_FRONTEND" = true ]; then
     find frontend/api -maxdepth 1 -type f \( -name "*.ts" -o -name "*.tsx" \) ! -name "config.ts" ! -name "index.ts" ! -name "uploadUrl.ts" -delete 2>/dev/null || true
 
     # Generate TypeScript-fetch API client
-    npx @openapitools/openapi-generator-cli generate \
+    openapi_generate \
       -i openapi/bundled.json \
       -g typescript-fetch \
       -o frontend/api \

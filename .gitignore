@@ -37,7 +37,8 @@ crash.*.log
 openapi/bundled.json
 
 # Generated API types
-server/generated/
+server/generated/*
+!server/generated/doc.go
 
 # Service account keys
 server/keys/*.json
