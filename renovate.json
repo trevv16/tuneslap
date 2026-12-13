@@ -1,28 +1,29 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    ":automergeMinor",
-    ":automergePatch",
-    "group:allNonMajor"
+    "config:recommended"
   ],
   "labels": [
     "dependencies"
   ],
   "rangeStrategy": "bump",
+  "separateMinorPatch": true,
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "platformAutomerge": true,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "labels": [
+      "dependencies",
+      "security"
+    ],
+    "automerge": false
+  },
   "packageRules": [
     {
-      "description": "Group all Go module updates",
+      "description": "Group npm updates (Renovate keeps minor and patch in separate PRs)",
       "matchManagers": [
-        "gomod"
-      ],
-      "groupName": "go modules"
-    },
-    {
-      "description": "Group all frontend non-major updates",
-      "matchFileNames": [
-        "frontend/**",
-        "package.json"
+        "npm"
       ],
       "matchUpdateTypes": [
         "minor",
@@ -31,21 +32,69 @@
       "groupName": "frontend dependencies"
     },
     {
-      "description": "Group GitHub Actions updates",
+      "description": "Group Go module updates",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "go modules"
+    },
+    {
+      "description": "Group GitHub Actions updates. Manual merge: release.yml never runs on a PR",
       "matchManagers": [
         "github-actions"
       ],
       "groupName": "github actions"
     },
     {
-      "description": "Auto-merge non-major updates",
+      "description": "Automerge npm and Go module patches only",
+      "matchManagers": [
+        "npm",
+        "gomod"
+      ],
       "matchUpdateTypes": [
-        "minor",
         "patch"
       ],
+      "matchDepNames": [
+        "!go",
+        "!golang",
+        "!node",
+        "!msw"
+      ],
+      "matchCurrentVersion": "!/^v?0\\./",
       "automerge": true,
       "automergeType": "pr",
-      "platformAutomerge": true
+      "addLabels": [
+        "automerge"
+      ]
+    },
+    {
+      "description": "0.x releases can break in a patch. Manual merge",
+      "matchManagers": [
+        "npm",
+        "gomod"
+      ],
+      "matchCurrentVersion": "/^v?0\\./",
+      "groupName": "0.x dependencies"
+    },
+    {
+      "description": "Language and runtime versions. Manual merge: CI and the Dockerfiles pin them separately and must move together",
+      "matchDepNames": [
+        "go",
+        "golang",
+        "node"
+      ],
+      "groupName": "toolchain"
+    },
+    {
+      "description": "msw patches have broken the integration tests. Manual merge",
+      "matchDepNames": [
+        "msw"
+      ],
+      "groupName": "msw"
     }
   ],
   "schedule": [

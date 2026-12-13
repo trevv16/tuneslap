@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { Textarea } from '@/components/ui/textarea'
 import { MediaCreateFormData, useMediaCreate, useMediaStats } from '@/hooks/media'
+import { useDemoMode } from '@/hooks/useDemoMode'
 import { cn } from '@/lib/utils'
 import { formatBytes } from '@/utils/helpers'
 import { CloudUpload } from 'lucide-react'
@@ -16,7 +17,6 @@ import { toast } from 'sonner'
 import ProcessMediaModal from './ProcessMediaModal'
 
 const DEMO_MAX_MEDIA_COUNT = 5
-const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === 'true'
 
 type CreateMediaFormProps = {
   setOpen: (open: boolean) => void
@@ -26,6 +26,7 @@ export default function CreateMediaForm({ setOpen }: CreateMediaFormProps) {
   const [dragActive, setDragActive] = useState(false)
   const [createdMedia, setCreatedMedia] = useState<MediaListItem | null>(null)
   const [showProcessModal, setShowProcessModal] = useState(false)
+  const isDemoMode = useDemoMode()
 
   const {
     form,
@@ -60,7 +61,7 @@ export default function CreateMediaForm({ setOpen }: CreateMediaFormProps) {
     }
 
     return null
-  }, [mediaStats])
+  }, [isDemoMode, mediaStats])
 
   const getFileExtension = (file: File | undefined): string => {
     if (!file) return ''

@@ -3,6 +3,7 @@ package repositories
 import (
 	api "tuneslap/generated"
 	"tuneslap/models"
+	"tuneslap/services/storage"
 	"tuneslap/utils"
 	"tuneslap/validation"
 
@@ -63,7 +64,7 @@ func (r *BoardRepository) UpdateBoard(id primitive.ObjectID, authorId primitive.
 		update["$set"].(bson.M)["layout"] = models.LayoutType(updateData.GetLayout())
 	}
 	if updateData.ImageUrl != nil {
-		update["$set"].(bson.M)["imageUrl"] = updateData.GetImageUrl()
+		update["$set"].(bson.M)["imageUrl"] = storage.ToRef(updateData.GetImageUrl())
 	}
 
 	// Only update if there are fields to update
@@ -146,7 +147,7 @@ func (r *BoardRepository) UpdateBoardWithAccess(id primitive.ObjectID, updateDat
 		update["$set"].(bson.M)["layout"] = models.LayoutType(updateData.GetLayout())
 	}
 	if updateData.ImageUrl != nil {
-		update["$set"].(bson.M)["imageUrl"] = updateData.GetImageUrl()
+		update["$set"].(bson.M)["imageUrl"] = storage.ToRef(updateData.GetImageUrl())
 	}
 
 	// Only update if there are fields to update

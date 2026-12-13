@@ -11,8 +11,9 @@ const DEMO_BOARD_ID = '000000000000000000000002';
 // Demo user ID for constructing storage URLs
 const DEMO_USER_ID = '000000000000000000000001';
 
-// Storage URL base - matches S3_EXTERNAL_ENDPOINT/MEDIA_BUCKET in docker-compose
-const STORAGE_URL_BASE = 'https://media.tuneslap.com/tuneslap-media';
+// Where the media bucket is served, used only by the fallback keys below.
+// Self-hosted installs set DEMO_MEDIA_URL so they never call the hosted service.
+const STORAGE_URL_BASE = process.env.DEMO_MEDIA_URL || 'https://media.tuneslap.com/tuneslap-media';
 
 // Construct the storage URL for a demo audio file
 const getDemoAudioUrl = (fileName: string) =>

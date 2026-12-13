@@ -6,7 +6,7 @@ Thank you for your interest in contributing to TuneSlap! This document provides 
 
 ### Prerequisites
 
-- Go 1.24+ installed
+- Go 1.26+ installed
 - Node.js 22+ and Yarn installed
 - Docker and Docker Compose installed
 - MongoDB and Redis (or use Docker Compose)
@@ -23,9 +23,10 @@ cd tuneslap
 1. Set up the backend:
 
 ```bash
+./scripts/init-env.sh        # .env at the root, used by Docker Compose
 cd server
 go mod download
-cp example.env .env
+cp example.env .env          # used when running the server outside Docker
 # Edit .env with your configuration
 ```
 
@@ -39,8 +40,8 @@ yarn install
 1. Start dependencies with Docker Compose:
 
 ```bash
-# From project root
-docker-compose up -d mongodb redis
+# From project root. COMPOSE_PROFILES=storage in .env also starts local S3 storage.
+docker compose -f docker-compose.dev.yml up -d mongodb redis s3 s3-init
 ```
 
 1. Run the backend:

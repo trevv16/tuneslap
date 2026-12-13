@@ -1,0 +1,26 @@
+server {
+    listen 80;
+    server_name localhost;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Point "Try it out" at this install's API. API_URL is read at container start.
+    location = /openapi.yaml {
+        default_type application/x-yaml;
+        sub_filter 'http://localhost:8082/api/v1' '${API_URL}';
+        sub_filter_once off;
+        sub_filter_types *;
+        add_header 'Access-Control-Allow-Origin' '*' always;
+    }
+
+    # Serve YAML files with correct content type
+    location ~* \.(yaml|yml)$ {
+        default_type application/x-yaml;
+        add_header 'Access-Control-Allow-Origin' '*' always;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header 'Access-Control-Allow-Origin' '*' always;
+    }
+}

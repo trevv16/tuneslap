@@ -5,6 +5,7 @@ import (
 	"tuneslap/config"
 	api "tuneslap/generated"
 	"tuneslap/models"
+	"tuneslap/services/storage"
 	"tuneslap/utils"
 	"tuneslap/validation"
 
@@ -68,7 +69,11 @@ func (r *MediaRepository) UpdateMedia(id primitive.ObjectID, authorId primitive.
 		update["$set"].(bson.M)["description"] = updateData.GetDescription()
 	}
 
-	// First update the document
+	// Verify ownership before writing: Update matches on ID alone
+	if _, err := r.GetById(id, authorId); err != nil {
+		return models.Media{}, err
+	}
+
 	_, err := r.Update(id, update)
 	if err != nil {
 		return models.Media{}, err
@@ -93,10 +98,10 @@ func (r *MediaRepository) UpdateMediaUnscoped(id primitive.ObjectID, updateData 
 		setFields["fileName"] = updateData.FileName
 	}
 	if updateData.ProcessedUrl != "" {
-		setFields["processedUrl"] = updateData.ProcessedUrl
+		setFields["processedUrl"] = storage.ToRef(updateData.ProcessedUrl)
 	}
 	if updateData.WaveformUrl != "" {
-		setFields["waveformUrl"] = updateData.WaveformUrl
+		setFields["waveformUrl"] = storage.ToRef(updateData.WaveformUrl)
 	}
 	if updateData.ContentType != "" {
 		setFields["contentType"] = updateData.ContentType
@@ -164,12 +169,11 @@ func (r *MediaRepository) GetUrlsForMedia(mediaIds []primitive.ObjectID) (map[pr
 
 	urls := make(map[primitive.ObjectID]string)
 	for _, m := range media {
-		urls[m.ID] = m.FileUrl
+		value := m.FileUrl
 		if m.ProcessedUrl != "" {
-			urls[m.ID] = m.ProcessedUrl
-		} else {
-			urls[m.ID] = m.FileUrl
+			value = m.ProcessedUrl
 		}
+		urls[m.ID] = storage.ResolveURL(value, m.AuthorId.Hex())
 	}
 
 	return urls, nil

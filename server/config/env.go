@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -58,7 +59,32 @@ func ValidateRequiredConfig() error {
 		return fmt.Errorf("missing required environment variables: %v", missing)
 	}
 
+	// Processing deletes the original from the uploads bucket, which would
+	// delete the processed file too if both names pointed at one bucket.
+	if os.Getenv("MEDIA_BUCKET") == os.Getenv("USER_UPLOADS_BUCKET") {
+		return fmt.Errorf("MEDIA_BUCKET and USER_UPLOADS_BUCKET must be different buckets")
+	}
+
 	return nil
+}
+
+// defaultCORSOrigins covers a local install: the app and the API explorer.
+const defaultCORSOrigins = "http://localhost:3000,http://localhost:3001,http://localhost:8081"
+
+// GetCORSAllowedOrigins returns the comma separated CORS_ALLOWED_ORIGINS.
+// A bare "*" is ignored because the API sends credentials, which forbids it.
+func GetCORSAllowedOrigins() string {
+	var origins []string
+	for _, origin := range strings.Split(os.Getenv("CORS_ALLOWED_ORIGINS"), ",") {
+		origin = strings.TrimRight(strings.TrimSpace(origin), "/")
+		if origin != "" && origin != "*" {
+			origins = append(origins, origin)
+		}
+	}
+	if len(origins) == 0 {
+		return defaultCORSOrigins
+	}
+	return strings.Join(origins, ",")
 }
 
 // GetMaxStorageBytes returns the maximum storage limit in bytes from MAX_STORAGE_BYTES environment variable.
@@ -74,6 +100,19 @@ func GetMaxStorageBytes() int64 {
 		return -1 // Invalid value, default to unlimited
 	}
 
+	return parsed
+}
+
+// DefaultMaxUploadBytes is the per-file upload limit when MAX_UPLOAD_BYTES is unset
+const DefaultMaxUploadBytes int64 = 100 * 1024 * 1024 // 100MB
+
+// GetMaxUploadBytes returns the per-file upload limit from MAX_UPLOAD_BYTES.
+// Unset or invalid values fall back to DefaultMaxUploadBytes.
+func GetMaxUploadBytes() int64 {
+	parsed, err := strconv.ParseInt(os.Getenv("MAX_UPLOAD_BYTES"), 10, 64)
+	if err != nil || parsed <= 0 {
+		return DefaultMaxUploadBytes
+	}
 	return parsed
 }
 

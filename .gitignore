@@ -66,3 +66,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# the env template is committed
+!.env.example

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { connection } from "next/server";
 import { isAuthEnabled } from "@/utils/authEnabled";
+import Script from "next/script";
 import "./globals.css";
 import Providers from "./providers";
 
@@ -59,6 +60,7 @@ export default async function RootLayout({
       <body
         className={`${inter.className} h-full`}
       >
+        <Script src="/env.js" strategy="beforeInteractive" />
         <Providers>
           {children}
         </Providers>
