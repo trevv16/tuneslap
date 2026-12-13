@@ -1,6 +1,6 @@
 {
   "name": "tuneslap-frontend",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "scripts": {
     "generate-types": "cd .. && bash scripts/generate-types.sh --frontend-only",
