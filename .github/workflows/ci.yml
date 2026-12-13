@@ -153,8 +153,12 @@ jobs:
 
   frontend-e2e-tests:
     name: Frontend - Test (E2E)
-    runs-on: ubuntu-latest
+    # Playwright 1.58 cannot install browsers on Ubuntu 26.04 (ubuntu-latest)
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # Throwaway key for the S3 container that lives only for this job
+      CI_S3_SECRET: ci-only-${{ github.run_id }}
 
     services:
       mongodb:
@@ -188,7 +192,7 @@ jobs:
       - name: Start SeaweedFS (S3)
         env:
           AWS_ACCESS_KEY_ID: tuneslap-ci-key
-          AWS_SECRET_ACCESS_KEY: tuneslap-ci-secret
+          AWS_SECRET_ACCESS_KEY: ${{ env.CI_S3_SECRET }}
           AWS_DEFAULT_REGION: us-east-1
         run: |
           cat > "$RUNNER_TEMP/s3.json" <<EOF
@@ -219,7 +223,7 @@ jobs:
       - name: Create S3 buckets and check public read
         env:
           AWS_ACCESS_KEY_ID: tuneslap-ci-key
-          AWS_SECRET_ACCESS_KEY: tuneslap-ci-secret
+          AWS_SECRET_ACCESS_KEY: ${{ env.CI_S3_SECRET }}
           AWS_DEFAULT_REGION: us-east-1
         run: |
           for bucket in tuneslap-media tuneslap-uploads; do
@@ -275,7 +279,7 @@ jobs:
           S3_EXTERNAL_ENDPOINT: http://localhost:9000
           S3_REGION: us-east-1
           S3_ACCESS_KEY: tuneslap-ci-key
-          S3_SECRET_KEY: tuneslap-ci-secret
+          S3_SECRET_KEY: ${{ env.CI_S3_SECRET }}
           MEDIA_BUCKET: tuneslap-media
           USER_UPLOADS_BUCKET: tuneslap-uploads
 
@@ -434,10 +438,10 @@ jobs:
       # Placeholders for variables the compose files mark as required
       - name: Validate compose files
         env:
-          JWT_SECRET: compose-validation-only
+          JWT_SECRET: ${{ github.run_id }}
           S3_ENDPOINT: http://s3:8333
-          S3_ACCESS_KEY: compose-validation-only
-          S3_SECRET_KEY: compose-validation-only
+          S3_ACCESS_KEY: ${{ github.run_id }}
+          S3_SECRET_KEY: ${{ github.run_id }}
         run: |
           status=0
           while read -r file; do
