@@ -3,6 +3,7 @@ import { getServerApiConfig } from '@/api/config';
 import type { KeyResponse } from "@/api/models";
 import SoundBoard from "@/components/SoundBoard";
 import { unstable_cache } from 'next/cache';
+import { isAuthEnabled } from '@/utils/authEnabled';
 
 // Demo board ID - must match server/config/demo.go
 const DEMO_BOARD_ID = '000000000000000000000002';
@@ -119,6 +120,12 @@ const fallbackKeys: KeyResponse[] = [
   },
 ];
 
+// With accounts off (hosted demo) there is no API or object storage: serve the media from public/demo
+const localKeys: KeyResponse[] = fallbackKeys.map((key) => {
+  const name = key.audioUrl?.split('/').pop()?.replace('.mp3', '') ?? '';
+  return { ...key, audioUrl: `/demo/audio/${name}.mp3`, imageUrl: `/demo/images/${name}.jpg` };
+});
+
 // Cached function for ISR - revalidates every minute for faster sync after deployment
 const getDemoBoard = unstable_cache(
   async (): Promise<KeyResponse[]> => {
@@ -155,7 +162,7 @@ const getDemoBoard = unstable_cache(
 );
 
 export default async function Demo() {
-  const keys = await getDemoBoard();
+  const keys = isAuthEnabled() ? await getDemoBoard() : localKeys;
 
   return (
     <section id="demo" className="mx-auto max-w-7xl px-6 lg:px-8 mt-16 sm:mt-24">
@@ -169,6 +176,11 @@ export default async function Demo() {
         </p>
       </div>
       <SoundBoard keys={keys} />
+      <p className="mt-4 text-center text-xs text-muted-foreground">
+        <a href="/demo/CREDITS.txt" className="underline hover:text-highlight">
+          Sound and image credits
+        </a>
+      </p>
     </section>
   );
 }

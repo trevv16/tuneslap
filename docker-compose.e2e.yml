@@ -22,6 +22,7 @@ services:
       - DATABASE=${DATABASE:-tuneslap_e2e}
       - JWT_SECRET=${JWT_SECRET:-e2e-test-jwt-secret}
       - DEMO_MODE=${DEMO_MODE:-true}
+      - AUTH_ENABLED=${AUTH_ENABLED:-true}
       - E2E_TEST_MODE=${E2E_TEST_MODE:-true}
       # Storage configuration (defaults to MinIO)
       - STORAGE_PROVIDER=${STORAGE_PROVIDER:-s3}

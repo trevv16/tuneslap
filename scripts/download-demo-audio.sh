@@ -32,7 +32,7 @@ download_file() {
 download_file "applause.mp3" "https://cdn.freesound.org/previews/100/100904_1163166-lq.mp3"
 download_file "drum-roll.mp3" "https://cdn.freesound.org/previews/569/569113_12672827-lq.mp3"
 download_file "laughter.mp3" "https://cdn.freesound.org/previews/33/33658_43834-lq.mp3"
-download_file "air-horn.mp3" "https://cdn.freesound.org/previews/110/110662_1927446-lq.mp3"
+download_file "air-horn.mp3" "https://cdn.freesound.org/previews/528/528807_3482490-lq.mp3"
 download_file "whoosh.mp3" "https://cdn.freesound.org/previews/60/60009_71257-lq.mp3"
 download_file "bell-ding.mp3" "https://cdn.freesound.org/previews/411/411089_5121236-lq.mp3"
 download_file "boing.mp3" "https://cdn.freesound.org/previews/131/131660_2398403-lq.mp3"

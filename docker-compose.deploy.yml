@@ -15,6 +15,7 @@ services:
       - DATABASE=${DATABASE:-tuneslap}
       - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
       - DEMO_MODE=${DEMO_MODE:-true}
+      - AUTH_ENABLED=${AUTH_ENABLED:-true}
       - STORAGE_PROVIDER=${STORAGE_PROVIDER:-s3}
       - S3_ENDPOINT=${S3_ENDPOINT:-http://minio:9000}
       - S3_EXTERNAL_ENDPOINT=${S3_EXTERNAL_ENDPOINT:-https://media.tuneslap.com}
@@ -47,6 +48,7 @@ services:
     environment:
       - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.tuneslap.com/api/v1}
       - INTERNAL_API_URL=${INTERNAL_API_URL:-http://server:8082/api/v1}
+      - AUTH_ENABLED=${AUTH_ENABLED:-true}
     depends_on:
       - server
     # unless-stopped, not on-failure: this container exits 0 on shutdown, and a

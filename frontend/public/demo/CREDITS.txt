@@ -1,0 +1,20 @@
+Demo board media
+
+Sounds (Freesound.org previews, unmodified):
+applause.mp3   "small crowd cheering and clapping 3" by Tomlija, CC BY 3.0, https://freesound.org/s/100904/
+drum-roll.mp3  "Long Snare Drum Roll with Cymbal Crash" by MissloonerVoiceOver255, CC0, https://freesound.org/s/569113/
+laughter.mp3   "laughter" by moxobna, CC0, https://freesound.org/s/33658/
+air-horn.mp3   "DJ airhorn sound" by pfranzen, CC0, https://freesound.org/s/528807/ (edit of "Airhorn" by jacksonacademyashmore, CC0, https://freesound.org/s/414208/)
+whoosh.mp3     "swosh-22" by qubodup, CC0, https://freesound.org/s/60009/
+bell-ding.mp3  "Bell, Candle Damper, A (H1)" by InspectorJ, CC BY 4.0, https://freesound.org/s/411089/
+boing.mp3      "Game Sound Correct" by Bertrof, CC BY 3.0, https://freesound.org/s/131660/
+tada.mp3       "Tada Fanfare A" by plasterbrain, CC0, https://freesound.org/s/397355/
+
+Images: from images.unsplash.com under the Unsplash License, https://unsplash.com/license
+
+Licenses:
+CC0 1.0    https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 3.0  https://creativecommons.org/licenses/by/3.0/
+CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+
+These files keep their own licenses. The repository's MIT license does not cover them.

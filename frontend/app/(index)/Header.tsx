@@ -11,7 +11,7 @@ const navigation = [
   { name: "GitHub", href: "https://github.com/trevv16/tuneslap" },
 ]
 
-export default function Header() {
+export default function Header({ authEnabled }: { authEnabled: boolean }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   return (
@@ -40,15 +40,20 @@ export default function Header() {
             </Link>
           ))}
         </div>
-        <div className="hidden lg:flex lg:flex-1 lg:justify-end">
-          <Link href="/auth/signin" className="text-sm/6 font-semibold text-base">
+        <div className="hidden lg:flex lg:flex-1 lg:justify-end lg:gap-x-6">
+          {authEnabled && (
+            <Link href="/auth/signin" className="text-sm/6 font-semibold text-base">
+              Sign in
+            </Link>
+          )}
+          <Link href="#demo" className="text-sm/6 font-semibold text-base">
             Try Demo <span aria-hidden="true">&rarr;</span>
           </Link>
         </div>
       </nav>
       <Dialog open={mobileMenuOpen} onClose={setMobileMenuOpen} className="lg:hidden">
         <div className="fixed inset-0 z-50" />
-        <DialogPanel className="fixed inset-y-0 right-0 z-50 w-full overflow-y-auto bg-elevated p-6 sm:max-w-sm sm:ring-1 sm:ring-gray-900/10">
+        <DialogPanel className="fixed inset-y-0 right-0 z-50 w-full overflow-y-auto bg-background p-6 sm:max-w-sm sm:ring-1 sm:ring-gray-900/10">
           <div className="flex items-center justify-between">
             <Link href="/" className="-m-1.5 p-1.5">
               <span className="sr-only">TuneSlap</span>
@@ -70,6 +75,7 @@ export default function Header() {
                   <Link
                     key={item.name}
                     href={item.href}
+                    onClick={() => { setMobileMenuOpen(false); }}
                     className="-mx-3 block rounded-lg px-3 py-2 text-base/7 font-semibold text-base hover:bg-highlight"
                   >
                     {item.name}
@@ -77,8 +83,17 @@ export default function Header() {
                 ))}
               </div>
               <div className="py-6">
+                {authEnabled && (
+                  <Link
+                    href="/auth/signin"
+                    className="-mx-3 block rounded-lg px-3 py-2.5 text-base/7 font-semibold text-base hover:bg-highlight"
+                  >
+                    Sign in
+                  </Link>
+                )}
                 <Link
-                  href="/auth/signin"
+                  href="#demo"
+                  onClick={() => { setMobileMenuOpen(false); }}
                   className="-mx-3 block rounded-lg px-3 py-2.5 text-base/7 font-semibold text-base hover:bg-highlight"
                 >
                   Try Demo

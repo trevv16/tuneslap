@@ -49,7 +49,7 @@ describe('SignInClient Integration', () => {
   it('has sign up link with correct href', () => {
     renderWithProviders(<SignInClient />)
 
-    const signupLink = screen.getByRole('link', { name: /start a 14 day free trial/i })
+    const signupLink = screen.getByRole('link', { name: /create an account/i })
     expect(signupLink).toHaveAttribute('href', '/auth/signup')
   })
 

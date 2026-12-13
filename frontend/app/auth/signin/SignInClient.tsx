@@ -129,7 +129,7 @@ export default function SignInClient() {
         <p className="mt-10 text-center text-sm text-muted-foreground">
           Not a member?{' '}
           <Link href="/auth/signup" className="font-semibold text-primary hover:text-primary/80">
-            Start a 14 day free trial
+            Create an account
           </Link>
         </p>
       </div>

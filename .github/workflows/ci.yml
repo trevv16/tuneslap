@@ -153,8 +153,12 @@ jobs:
 
   frontend-e2e-tests:
     name: Frontend - Test (E2E)
-    runs-on: ubuntu-latest
+    # Playwright 1.58 cannot install browsers on Ubuntu 26.04 (ubuntu-latest)
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # Throwaway key for the S3 container that lives only for this job
+      CI_S3_SECRET: ci-only-${{ github.run_id }}
 
     services:
       mongodb:
@@ -182,33 +186,60 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
-      - name: Start MinIO
+      # MinIO images can no longer be pulled. SeaweedFS serves the same S3 API.
+      # The "anonymous" identity gives browsers public read on the two buckets.
+      # -volume.max: the default of 8 runs out after the first bucket.
+      - name: Start SeaweedFS (S3)
+        env:
+          AWS_ACCESS_KEY_ID: tuneslap-ci-key
+          AWS_SECRET_ACCESS_KEY: ${{ env.CI_S3_SECRET }}
+          AWS_DEFAULT_REGION: us-east-1
         run: |
-          docker run -d --name minio \
-            -p 9000:9000 \
-            -e MINIO_ROOT_USER=minioadmin \
-            -e MINIO_ROOT_PASSWORD=minioadmin \
-            minio/minio server /data
-          # Wait for MinIO to be ready
-          timeout 30 bash -c 'until curl -sf http://localhost:9000/minio/health/live; do sleep 1; done'
-          echo "MinIO is ready!"
+          cat > "$RUNNER_TEMP/s3.json" <<EOF
+          {
+            "identities": [
+              {
+                "name": "ci",
+                "credentials": [{ "accessKey": "$AWS_ACCESS_KEY_ID", "secretKey": "$AWS_SECRET_ACCESS_KEY" }],
+                "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+              },
+              {
+                "name": "anonymous",
+                "actions": ["Read:tuneslap-media", "Read:tuneslap-uploads"]
+              }
+            ]
+          }
+          EOF
+          # The image runs as a non-root user, which must be able to read the config
+          chmod 644 "$RUNNER_TEMP/s3.json"
+          docker run -d --name seaweedfs \
+            -p 9000:8333 \
+            -v "$RUNNER_TEMP/s3.json:/etc/seaweedfs/s3.json:ro" \
+            chrislusf/seaweedfs:4.57 \
+            server -dir=/data -volume.max=100 -s3 -s3.config=/etc/seaweedfs/s3.json
+          timeout 90 bash -c 'until aws --endpoint-url http://localhost:9000 s3 ls; do sleep 2; done' \
+            || { docker logs seaweedfs; exit 1; }
 
-      - name: Create MinIO buckets
+      - name: Create S3 buckets and check public read
+        env:
+          AWS_ACCESS_KEY_ID: tuneslap-ci-key
+          AWS_SECRET_ACCESS_KEY: ${{ env.CI_S3_SECRET }}
+          AWS_DEFAULT_REGION: us-east-1
         run: |
-          # -fL is required: dl.min.io now 302-redirects to GitHub release assets.
-          # Without -L curl saves the 141-byte redirect body and ./mc fails to exec.
-          curl -fLO https://dl.min.io/client/mc/release/linux-amd64/mc
-          chmod +x mc
-          ./mc alias set myminio http://localhost:9000 minioadmin minioadmin
-          ./mc mb myminio/tuneslap-media --ignore-existing
-          ./mc mb myminio/tuneslap-uploads --ignore-existing
-          ./mc anonymous set public myminio/tuneslap-media
-          ./mc anonymous set public myminio/tuneslap-uploads
+          for bucket in tuneslap-media tuneslap-uploads; do
+            aws --endpoint-url http://localhost:9000 s3 mb "s3://$bucket"
+            echo ok | aws --endpoint-url http://localhost:9000 s3 cp - "s3://$bucket/ci-probe.txt"
+            # The first write allocates a volume, so allow a few retries
+            curl -fsS --retry 5 --retry-all-errors "http://localhost:9000/$bucket/ci-probe.txt"
+            # Anonymous writes must stay refused
+            status=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -d x "http://localhost:9000/$bucket/anonymous.txt")
+            test "$status" = 403
+          done
 
       - name: Setup Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.25.6'
+          go-version: '1.26.12'
           cache: true
           cache-dependency-path: './server/go.sum'
 
@@ -223,7 +254,7 @@ jobs:
         run: sudo ln -sf hdf5-serial.pc hdf5.pc
 
       - name: Install oapi-codegen
-        run: go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
+        run: go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 
       - name: Generate backend types
         run: ./scripts/generate-types.sh --backend-only
@@ -247,8 +278,8 @@ jobs:
           S3_ENDPOINT: http://localhost:9000
           S3_EXTERNAL_ENDPOINT: http://localhost:9000
           S3_REGION: us-east-1
-          S3_ACCESS_KEY: minioadmin
-          S3_SECRET_KEY: minioadmin
+          S3_ACCESS_KEY: tuneslap-ci-key
+          S3_SECRET_KEY: ${{ env.CI_S3_SECRET }}
           MEDIA_BUCKET: tuneslap-media
           USER_UPLOADS_BUCKET: tuneslap-uploads
 
@@ -324,7 +355,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v6
         with:
-          go-version: '1.25.6'
+          go-version: '1.26.12'
           cache: true
           cache-dependency-path: './server/go.sum'
       
@@ -340,7 +371,7 @@ jobs:
         run: go mod verify
       
       - name: Install oapi-codegen
-        run: go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
+        run: go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 
       - name: Generate types
         run: |
@@ -380,7 +411,7 @@ jobs:
       - name: Convert coverage to Cobertura format
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         run: |
-          go install github.com/boumenot/gocover-cobertura@latest
+          go install github.com/boumenot/gocover-cobertura@v1.5.0
           gocover-cobertura < coverage.out > coverage.xml
       
       - name: Upload coverage to Codacy
@@ -395,6 +426,45 @@ jobs:
       
       - name: Build Go application
         run: go build -o tuneslap .
+
+  docker:
+    name: Docker - Build & Validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      # Placeholders for variables the compose files mark as required
+      - name: Validate compose files
+        env:
+          JWT_SECRET: ${{ github.run_id }}
+          S3_ENDPOINT: http://s3:8333
+          S3_ACCESS_KEY: ${{ github.run_id }}
+          S3_SECRET_KEY: ${{ github.run_id }}
+        run: |
+          status=0
+          while read -r file; do
+            echo "Validating $file"
+            docker compose -f "$file" config --quiet || status=1
+          done < <(git ls-files '*docker-compose*.yml' '*docker-compose*.yaml' '*compose.yml' '*compose.yaml' | sort -u)
+          exit $status
+
+      # Build only, nothing is pushed
+      - name: Build server image
+        run: docker build -f server/Dockerfile .
+
+      - name: Build frontend image
+        run: docker build -f frontend/Dockerfile .
+
+      - name: Build server dev image
+        run: docker build -f server/Dockerfile.dev .
+
+      - name: Build frontend dev image
+        run: docker build -f frontend/Dockerfile.dev .
+
+      - name: Build OpenAPI docs image
+        run: docker build -f openapi/Dockerfile openapi
 
   finalize-coverage:
     name: Finalize Coverage Report

@@ -35,7 +35,7 @@ export class AuthPage {
     this.passwordInput = page.getByLabel('Password')
     this.signInButton = page.getByRole('button', { name: 'Sign in' })
     this.forgotPasswordLink = page.getByRole('link', { name: 'Forgot password?' })
-    this.signUpLink = page.getByRole('link', { name: 'Start a 14 day free trial' })
+    this.signUpLink = page.getByRole('link', { name: 'Create an account' })
 
     // Sign Up
     this.nameInput = page.getByLabel('Name')

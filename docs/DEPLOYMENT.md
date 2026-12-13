@@ -72,6 +72,20 @@ GOOGLE_SERVICE_ACCOUNT_EMAIL=your-service-account@project.iam.gserviceaccount.co
 GOOGLE_PRIVATE_KEY_PATH=/app/keys/your-service-account-key.json
 ```
 
+#### Accounts
+
+`AUTH_ENABLED` (default `true`) controls whether anyone can sign in. Leave it on for a self-hosted install.
+
+Set it to `false` for a public showcase site: the home page hides every sign in and sign up link, the `/auth/*` pages return 404, signed-in pages redirect to the home page, and the API answers signup, signin, forgot and reset with 403. Sessions issued before the change stay valid against the API until they expire (72 hours).
+
+With it off, the web app also makes no API calls: the demo board, sounds and images are served from `frontend/public/demo`. A showcase site therefore needs only the frontend:
+
+```bash
+docker compose -f docker-compose.hosted.yml up -d
+```
+
+For a full install, set it on both the server and frontend containers (the compose files pass it to both) and recreate them. No rebuild is needed.
+
 #### Optional Variables
 
 ```bash

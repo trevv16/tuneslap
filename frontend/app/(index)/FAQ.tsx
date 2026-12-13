@@ -15,7 +15,7 @@ const faqs = [
     id: 3,
     question: "Do I own my uploaded sounds?",
     answer:
-      "Yes, you own all your content. You can export your sounds anytime and your data is securely stored in the cloud with full ownership rights.",
+      "Yes, you own all your content. When you self-host, your files and data are stored on infrastructure you control.",
   },
   {
     id: 4,

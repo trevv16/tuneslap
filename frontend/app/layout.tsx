@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { connection } from "next/server";
+import { isAuthEnabled } from "@/utils/authEnabled";
 import "./globals.css";
 import Providers from "./providers";
 
@@ -7,17 +9,17 @@ const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
   title: {
-    default: "TuneSlap - The Soundboard Platform",
+    default: "TuneSlap - Open Source Soundboard",
     template: "%s | TuneSlap"
   },
-  description: "Create, collaborate, and share your soundboards with TuneSlap. Upload audio clips, manage soundboards, and connect with other audio professionals in our creative community.",
+  description: "An open source, self-hostable soundboard. Upload audio clips, build soundboards, and collaborate with your team.",
   generator: "TuneSlap",
   alternates: {
     canonical: "https://tuneslap.com",
   },
   openGraph: {
-    title: "TuneSlap - The Soundboard Platform",
-    description: "Create, collaborate, and share your soundboards with TuneSlap. Upload audio clips, manage soundboards, and connect with other audio professionals in our creative community.",
+    title: "TuneSlap - Open Source Soundboard",
+    description: "An open source, self-hostable soundboard. Upload audio clips, build soundboards, and collaborate with your team.",
     url: "https://tuneslap.com",
     siteName: "TuneSlap",
     images: [
@@ -25,7 +27,7 @@ export const metadata: Metadata = {
         url: "https://tuneslap.com/opengraph-image.png",
         width: 1200,
         height: 630,
-        alt: "TuneSlap - The Soundboard Platform"
+        alt: "TuneSlap - Open Source Soundboard"
       }
     ],
     locale: "en_US",
@@ -33,8 +35,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "TuneSlap - The Soundboard Platform",
-    description: "Create, collaborate, and share your soundboards with TuneSlap. Upload audio clips, manage soundboards, and connect with other audio professionals in our creative community.",
+    title: "TuneSlap - Open Source Soundboard",
+    description: "An open source, self-hostable soundboard. Upload audio clips, build soundboards, and collaborate with your team.",
     creator: "@tuneslap",
     site: "@tuneslap",
     images: ["https://tuneslap.com/opengraph-image.png"]
@@ -44,13 +46,16 @@ export const metadata: Metadata = {
   }
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Read AUTH_ENABLED per request, not at build time
+  await connection();
+
   return (
-    <html lang="en" className="h-full" suppressHydrationWarning>
+    <html lang="en" className="h-full" data-accounts={isAuthEnabled() ? undefined : "off"} suppressHydrationWarning>
       <body
         className={`${inter.className} h-full`}
       >
