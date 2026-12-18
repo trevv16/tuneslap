@@ -30,10 +30,10 @@ jobs:
         working-directory: ./frontend
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version-file: './frontend/.nvmrc'
           cache: 'yarn'
@@ -48,7 +48,7 @@ jobs:
         run: ./scripts/generate-types.sh --frontend-only
       
       - name: Cache Next.js build
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: ./frontend/.next/cache
           key: nextjs-${{ hashFiles('yarn.lock') }}-${{ hashFiles('frontend/**/*.ts', 'frontend/**/*.tsx') }}
@@ -73,10 +73,10 @@ jobs:
         working-directory: ./frontend
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version-file: './frontend/.nvmrc'
           cache: 'yarn'
@@ -111,10 +111,10 @@ jobs:
         working-directory: ./frontend
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version-file: './frontend/.nvmrc'
           cache: 'yarn'
@@ -144,7 +144,7 @@ jobs:
   frontend-e2e-tests:
     name: Frontend - Test (E2E)
     # Playwright 1.58 cannot install browsers on Ubuntu 26.04 (ubuntu-latest)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
       # Throwaway key for the S3 container that lives only for this job
@@ -152,7 +152,7 @@ jobs:
 
     services:
       mongodb:
-        image: mongo:6
+        image: mongo:9
         ports:
           - 27017:27017
         options: >-
@@ -174,7 +174,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # MinIO images can no longer be pulled. SeaweedFS serves the same S3 API.
       # The "anonymous" identity gives browsers public read on the two buckets.
@@ -227,7 +227,7 @@ jobs:
           done
 
       - name: Setup Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: '1.26.12'
           cache: true
@@ -280,7 +280,7 @@ jobs:
           echo "Backend is healthy!"
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version-file: './frontend/.nvmrc'
           cache: 'yarn'
@@ -293,7 +293,7 @@ jobs:
         run: ./scripts/generate-types.sh --frontend-only
 
       - name: Cache Playwright browsers
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -317,7 +317,7 @@ jobs:
           INTERNAL_API_URL: http://localhost:8082/api/v1
 
       - name: Upload test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
@@ -325,7 +325,7 @@ jobs:
           retention-days: 7
 
       - name: Upload test traces
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-traces
@@ -340,17 +340,17 @@ jobs:
         working-directory: ./server
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       
       - name: Setup Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: '1.26.12'
           cache: true
           cache-dependency-path: './server/go.sum'
       
       - name: Setup Node.js (for swagger-cli)
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version-file: './frontend/.nvmrc'
       
@@ -371,7 +371,7 @@ jobs:
       # https://github.com/h2non/bimg?tab=readme-ov-file#installation
       # https://github.com/libvips/libvips/wiki/Build-for-Ubuntu
       - name: Install bimg dependencies
-        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        uses: awalsh128/cache-apt-pkgs-action@9b0ebd2696a96af6cadc7d8863f1facc97353a82 # v2.0.4
         with:
           packages: libvips-dev libhdf5-dev
           version: 2.0
@@ -423,7 +423,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # Placeholders for variables the compose files mark as required
       - name: Validate compose files
